@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "react": "^19.2.3",
+    "three.js": "^0.77.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.8",
+    "@types/three": "^0.182.0"
+  }
+}
