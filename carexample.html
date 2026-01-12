@@ -1,0 +1,281 @@
+import React, { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+
+const CarSimulation = () => {
+  const containerRef = useRef(null);
+  
+  useEffect(() => {
+    if (!containerRef.current) return;
+    
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+    
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    containerRef.current.appendChild(renderer.domElement);
+    
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(50, 50, 50);
+    dirLight.castShadow = true;
+    dirLight.shadow.camera.left = -50;
+    dirLight.shadow.camera.right = 50;
+    dirLight.shadow.camera.top = 50;
+    dirLight.shadow.camera.bottom = -50;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    scene.add(dirLight);
+    
+    // Ground
+    const groundGeo = new THREE.PlaneGeometry(200, 200, 50, 50);
+    const groundMat = new THREE.MeshStandardMaterial({ 
+      color: 0x4a7c4e,
+      roughness: 0.8
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    
+    // Grid helper for reference
+    const grid = new THREE.GridHelper(200, 40, 0x000000, 0x333333);
+    grid.material.opacity = 0.2;
+    grid.material.transparent = true;
+    scene.add(grid);
+    
+    // Car construction
+    const carGroup = new THREE.Group();
+    
+    // Car body
+    const bodyGeo = new THREE.BoxGeometry(2, 0.8, 4);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.y = 0.6;
+    body.castShadow = true;
+    carGroup.add(body);
+    
+    // Car roof/cabin
+    const cabinGeo = new THREE.BoxGeometry(1.6, 0.6, 2);
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcc0000 });
+    const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+    cabin.position.set(0, 1.1, -0.3);
+    cabin.castShadow = true;
+    carGroup.add(cabin);
+    
+    // Wheels
+    const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+    
+    const wheels = {
+      frontLeft: new THREE.Mesh(wheelGeo, wheelMat),
+      frontRight: new THREE.Mesh(wheelGeo, wheelMat),
+      rearLeft: new THREE.Mesh(wheelGeo, wheelMat),
+      rearRight: new THREE.Mesh(wheelGeo, wheelMat)
+    };
+    
+    // Position wheels
+    const wheelOffset = 0.9;
+    const wheelBase = 1.5; // Distance between front and rear axles
+    
+    wheels.frontLeft.position.set(-wheelOffset, 0.3, wheelBase);
+    wheels.frontRight.position.set(wheelOffset, 0.3, wheelBase);
+    wheels.rearLeft.position.set(-wheelOffset, 0.3, -wheelBase);
+    wheels.rearRight.position.set(wheelOffset, 0.3, -wheelBase);
+    
+    // Rotate wheels to face forward
+    Object.values(wheels).forEach(wheel => {
+      wheel.rotation.z = Math.PI / 2;
+      wheel.castShadow = true;
+      carGroup.add(wheel);
+    });
+    
+    scene.add(carGroup);
+    
+    // Car physics variables
+    const carState = {
+      speed: 0,
+      maxSpeed: 0.5,
+      acceleration: 0.01,
+      braking: 0.02,
+      friction: 0.005,
+      steerAngle: 0,
+      maxSteerAngle: Math.PI / 6,
+      steerSpeed: 0.05,
+      wheelBase: 3, // Distance for turning calculations
+      tilt: { x: 0, z: 0 }
+    };
+    
+    // Keyboard state
+    const keys = {
+      w: false,
+      s: false,
+      a: false,
+      d: false
+    };
+    
+    // Event listeners
+    const handleKeyDown = (e) => {
+      const key = e.key.toLowerCase();
+      if (key in keys) keys[key] = true;
+    };
+    
+    const handleKeyUp = (e) => {
+      const key = e.key.toLowerCase();
+      if (key in keys) keys[key] = false;
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    
+    // Camera setup
+    camera.position.set(0, 8, -12);
+    camera.lookAt(0, 0, 0);
+    
+    // Animation loop
+    const animate = () => {
+      requestAnimationFrame(animate);
+      
+      // Handle acceleration
+      if (keys.w) {
+        carState.speed = Math.min(carState.speed + carState.acceleration, carState.maxSpeed);
+      } else if (keys.s) {
+        carState.speed = Math.max(carState.speed - carState.braking, -carState.maxSpeed * 0.5);
+      } else {
+        // Apply friction
+        if (carState.speed > 0) {
+          carState.speed = Math.max(0, carState.speed - carState.friction);
+        } else if (carState.speed < 0) {
+          carState.speed = Math.min(0, carState.speed + carState.friction);
+        }
+      }
+      
+      // Handle steering
+      if (keys.a) {
+        carState.steerAngle = Math.max(carState.steerAngle - carState.steerSpeed, -carState.maxSteerAngle);
+      } else if (keys.d) {
+        carState.steerAngle = Math.min(carState.steerAngle + carState.steerSpeed, carState.maxSteerAngle);
+      } else {
+        // Return steering to center
+        if (Math.abs(carState.steerAngle) > 0.01) {
+          carState.steerAngle *= 0.9;
+        } else {
+          carState.steerAngle = 0;
+        }
+      }
+      
+      // Update front wheel rotation (visual steering)
+      wheels.frontLeft.rotation.y = carState.steerAngle;
+      wheels.frontRight.rotation.y = carState.steerAngle;
+      
+      // Car movement with rear-axle pivot steering
+      if (Math.abs(carState.speed) > 0.001) {
+        // Move forward/backward
+        const moveX = Math.sin(carGroup.rotation.y) * carState.speed;
+        const moveZ = Math.cos(carGroup.rotation.y) * carState.speed;
+        
+        carGroup.position.x += moveX;
+        carGroup.position.z += moveZ;
+        
+        // Rotate based on steering (Ackermann steering geometry)
+        if (Math.abs(carState.steerAngle) > 0.001) {
+          const turnRadius = carState.wheelBase / Math.tan(Math.abs(carState.steerAngle));
+          const angularVelocity = carState.speed / turnRadius;
+          carGroup.rotation.y -= angularVelocity * Math.sign(carState.steerAngle);
+          
+          // Add body tilt during turning
+          const tiltAmount = carState.speed * carState.steerAngle * 0.3;
+          carState.tilt.z = tiltAmount;
+        } else {
+          carState.tilt.z *= 0.9;
+        }
+        
+        // Add pitch tilt during acceleration/braking
+        const pitchTilt = carState.speed * 0.05;
+        carState.tilt.x = -pitchTilt;
+        
+        // Spin wheels based on speed
+        const wheelRotation = carState.speed * 2;
+        wheels.frontLeft.rotation.x += wheelRotation;
+        wheels.frontRight.rotation.x += wheelRotation;
+        wheels.rearLeft.rotation.x += wheelRotation;
+        wheels.rearRight.rotation.x += wheelRotation;
+      } else {
+        carState.tilt.x *= 0.9;
+        carState.tilt.z *= 0.9;
+      }
+      
+      // Apply tilting to body
+      body.rotation.x = carState.tilt.x;
+      body.rotation.z = carState.tilt.z;
+      cabin.rotation.x = carState.tilt.x;
+      cabin.rotation.z = carState.tilt.z;
+      
+      // Camera follow
+      const camDist = 12;
+      const camHeight = 8;
+      const camX = carGroup.position.x - Math.sin(carGroup.rotation.y) * camDist;
+      const camZ = carGroup.position.z - Math.cos(carGroup.rotation.y) * camDist;
+      
+      camera.position.x += (camX - camera.position.x) * 0.1;
+      camera.position.y += (carGroup.position.y + camHeight - camera.position.y) * 0.1;
+      camera.position.z += (camZ - camera.position.z) * 0.1;
+      
+      camera.lookAt(carGroup.position);
+      
+      renderer.render(scene, camera);
+    };
+    
+    animate();
+    
+    // Handle window resize
+    const handleResize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    };
+    window.addEventListener('resize', handleResize);
+    
+    // Cleanup
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('resize', handleResize);
+      containerRef.current?.removeChild(renderer.domElement);
+      renderer.dispose();
+    };
+  }, []);
+  
+  return (
+    <div style={{ width: '100%', height: '100vh', margin: 0, overflow: 'hidden', position: 'relative' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      <div style={{
+        position: 'absolute',
+        top: '20px',
+        left: '20px',
+        color: 'white',
+        fontFamily: 'monospace',
+        fontSize: '14px',
+        background: 'rgba(0,0,0,0.7)',
+        padding: '15px',
+        borderRadius: '8px',
+        userSelect: 'none'
+      }}>
+        <div style={{ marginBottom: '10px', fontSize: '16px', fontWeight: 'bold' }}>Controls:</div>
+        <div>W - Accelerate</div>
+        <div>S - Brake/Reverse</div>
+        <div>A - Steer Left</div>
+        <div>D - Steer Right</div>
+      </div>
+    </div>
+  );
+};
+
+export default CarSimulation;
