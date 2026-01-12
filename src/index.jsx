@@ -11,6 +11,7 @@ const WIDTH = 1200;
 const HEIGHT = 600;
 
 const grid = [];
+const placeable = [];
 // Populate grid
 for (let x = 0; x < CELL_SIZE; x++) 
 {
@@ -21,6 +22,7 @@ for (let x = 0; x < CELL_SIZE; x++)
         const _x = x % 10;
         const _y = y % 10;
         const drivable = ((_x === 0 || _x === 1 || _x === 2 || _x === 8 || _x === 9) ||( _y === 0 || _y === 1 || _y === 2 || _y === 8 || _y === 9));
+        const placeable = (_x === 0 || _x === 9) || (_y === 0 || _y === 9);
 
         // Calculate world position of cell center
         const position = {
@@ -29,8 +31,19 @@ for (let x = 0; x < CELL_SIZE; x++)
             z: y * OBS_SIZE - (CELL_SIZE / 2)
         };
 
-        grid[x][y] = new GridBlock(position, drivable);
+        grid[x][y] = new GridBlock(position, drivable, false, placeable);
         
+    }
+}
+
+for(let x = 0; x < grid.length; x++)
+{
+    for(let y = 0; y < grid[x].length; y++)
+    {
+        if(grid[x][y].placeable)
+        {
+            placeable.push(grid[x][y]);
+        }
     }
 }
 
@@ -40,63 +53,21 @@ const pathfinder = new AStarPathfinder(grid, CELL_SIZE, OBS_SIZE);
 const startGridX = 2;
 const startGridZ = 2;
 
-/*
-// Helper function to find open spot on grid
-function findOpenSpot(minDistance = 5) {
-    const attempts = 1000;
-    for (let i = 0; i < attempts; i++) {
-        const gridX = Math.floor(Math.random() * GRID_SIZE);
-        const gridZ = Math.floor(Math.random() * GRID_SIZE);
-        
-        // Check if this spot and surrounding area is clear
-        let isClear = true;
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dz = -1; dz <= 1; dz++) {
-                const checkX = gridX + dx;
-                const checkZ = gridZ + dz;
-                if (checkX < 0 || checkX >= GRID_SIZE || 
-                    checkZ < 0 || checkZ >= GRID_SIZE || 
-                    !grid[checkX][checkZ]) {
-                    isClear = false;
-                    break;
-                }
-            }
-            if (!isClear) break;
-        }
-        
-        // Check minimum distance from start
-        const worldX = (gridX * CELL_SIZE + CELL_SIZE / 2);// + (CELL_SIZE / 2);
-        const worldZ = (gridZ * CELL_SIZE + CELL_SIZE / 2);// + (CELL_SIZE / 2);
-        const distFromStart = Math.sqrt(
-            Math.pow(worldX - startGridX * CELL_SIZE, 2) + 
-            Math.pow(worldZ - startGridZ * CELL_SIZE, 2)
-        );
-        
-        if (isClear && distFromStart >= minDistance) {
-            return { x: worldX, y: 0, z: worldZ };
-        }
-    }
-    
-    // Fallback to far corner if no spot found
-    return { 
-        x: (GRID_SIZE - 3) * CELL_SIZE, 
-        y: 0, 
-        z: (GRID_SIZE - 3) * CELL_SIZE 
-    };
-}*/
-
 function findOpenSpot()
 {
     const attempts = 1000;
     for(let i = 0; i < attempts; i++)
     {
-        const gridX = Math.floor(Math.random() * grid.length);
-        const gridY = Math.floor(Math.random() * grid.length);
-
-        if(grid[gridX][gridY].drivable)
+        //const gridX = Math.floor(Math.random() * placeable.length);
+        //const gridY = Math.floor(Math.random() * placeable.length);
+        const value = Math.floor(Math.random() * placeable.length);
+        return placeable[value].position;
+        /*
+        if(grid[gridX][gridY].placeable)
         {
             return grid[gridX][gridY].position;
         }
+            */
     }
 }
 

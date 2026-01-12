@@ -1,8 +1,9 @@
 export class GridBlock {
-    constructor(position, drivable, active = false) {
+    constructor(position, drivable, active = false, placeable = false) {
         this.position = position; // THREE.Vector3 or {x, y, z}
         this.drivable = drivable; // true if vehicle can drive here
         this.active = active;
+        this.placeable = placeable;
     }
 }
 
@@ -46,7 +47,7 @@ export class AStarPathfinder {
         return x >= 0 && x < this.cellSize && 
                y >= 0 && y < this.cellSize && 
                this.grid[x] && this.grid[x][y] && 
-               this.grid[x][y].drivable;
+               this.grid[x][y].placeable;
     }
 
     // Calculate Manhattan distance heuristic
