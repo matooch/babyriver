@@ -257,10 +257,15 @@ export class BlockDirections {
         if (next) {
             if (next.action === 'straight') {
                 nextText = `Then continue straight`;
+            }else if(current.blocksRemaining < 1){
+                nextText = "";
             } else {
                 nextText = `Then turn ${next.action}`;
             }
-        } else {
+        }else if(current.blocksRemaining < 1){
+                nextText = "";
+        }
+         else {
             nextText = 'Then you will arrive';
         }
 
