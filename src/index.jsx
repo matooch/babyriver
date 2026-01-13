@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { LoadCity } from "./assets/js/BuildingLoader";
-import { AStarPathfinder, GridBlock } from "./assets/js/pathfinding";
+import { AStarPathfinder, GetPosition, GridBlock } from "./assets/js/pathfinding";
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = 100;
@@ -12,6 +12,8 @@ const HEIGHT = 600;
 
 const grid = [];
 const placeable = [];
+
+let path;
 // Populate grid
 for (let x = 0; x < CELL_SIZE; x++) 
 {
@@ -22,7 +24,7 @@ for (let x = 0; x < CELL_SIZE; x++)
         const _x = x % 10;
         const _y = y % 10;
         const drivable = ((_x === 0 || _x === 1 || _x === 2 || _x === 8 || _x === 9) ||( _y === 0 || _y === 1 || _y === 2 || _y === 8 || _y === 9));
-        const placeable = (_x === 0 || _x === 9) || (_y === 0 || _y === 9);
+        const placeable = (_x === 0 ) || (_y === 0 );
 
         // Calculate world position of cell center
         const position = {
@@ -97,6 +99,13 @@ const gameState = {
     score: 0
 };
 
+function getCurrentTarget()
+{
+    if(!gameState.currentDelivery) return;
+
+    return gameState.currentDelivery.status === 'going_to_pickup' ? pickup : dropoff;
+}
+
 const keys = {};
 
 // Three.js setup
@@ -125,40 +134,6 @@ scene.add(dirLight);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(WIDTH, HEIGHT);
 
-/*
-// Ground
-const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE),
-    new THREE.MeshBasicMaterial({ color: 0x90EE90, side: THREE.DoubleSide })
-);
-
-
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = 1;
-//ground.position.x = (GRID_SIZE * CELL_SIZE) / 2;
-//ground.position.z = (GRID_SIZE * CELL_SIZE) / 2;
-//scene.add(ground);
-
-
-    for (let i = 0; i < grid.length; i++) {
-        for (let j = 0; j < grid[i].length; j++) {
-            if(true)
-            {
-                let color = grid[i][j].drivable ? 0x808080 : 0x880000;
-                color = grid[i][j].active ? 0xFFFFFF : color;
-                const obstacle = new THREE.Mesh(
-                    new THREE.BoxGeometry(9, 1, 9),
-                    new THREE.MeshPhongMaterial({ color: color , flatShading: true, })
-                );
-                // Position at CENTER of grid cell
-                //obstacle.position.set(i * OBS_SIZE - (CELL_SIZE / 2), 1, j * OBS_SIZE - (CELL_SIZE / 2));
-                obstacle.position.set(grid[i][j].position.x, 1, grid[i][j].position.z);
-                scene.add(obstacle);
-            }
-            
-        }
-    }
-*/
 
 LoadCity(scene);
 
@@ -217,18 +192,22 @@ let lastTime = Date.now();
 
 let doOnce = false;
 
+let obstacles = [];
+
 function spawnObstacle(x, y)
 {
     const obstacle = new THREE.Mesh(
-            new THREE.BoxGeometry(2, 10, 2),
-            new THREE.MeshPhongMaterial({ color: 0xffffff , flatShading: true })
+            new THREE.BoxGeometry(2, 2, 2),
+            new THREE.MeshPhongMaterial({ color: 0x0000ff , flatShading: true })
         );
         // Position at CENTER of grid cell
         //obstacle.position.set(i * OBS_SIZE - (CELL_SIZE / 2), 1, j * OBS_SIZE - (CELL_SIZE / 2));
         obstacle.position.set(grid[x][y].position.x, 1, grid[x][y].position.z);
         scene.add(obstacle);
 
-        console.log("spawned at: " + obstacle.position.x + " " + obstacle.position.z);
+        obstacles.push(obstacle);
+
+        //console.log("spawned at: " + obstacle.position.x + " " + obstacle.position.z);
 }
 
 let deliveryStatus = "";
@@ -312,43 +291,6 @@ function gameLoop() {
             }
             if (!canMove) break;
         }
-        /*
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dz = -1; dz <= 1; dz++) {
-                const checkX = centerGridX + dx;
-                const checkZ = centerGridZ + dz;
-                
-                // Skip if out of bounds
-                if (checkX < 0 || checkX >= GRID_SIZE || 
-                    checkZ < 0 || checkZ >= GRID_SIZE) {
-                    continue;
-                }
-                
-                // If this cell has an obstacle
-                if (!grid[checkX][checkZ]) {
-                    // Calculate obstacle bounds (it's a box)
-                    const obstacleMinX = checkX * OBS_SIZE - (CELL_SIZE / 2) * 9;
-                    const obstacleMaxX = (checkX + 1) * OBS_SIZE - (CELL_SIZE / 2) * 9;
-                    const obstacleMinZ = checkZ * OBS_SIZE - (CELL_SIZE / 2) * 9;
-                    const obstacleMaxZ = (checkZ + 1) * OBS_SIZE - (CELL_SIZE / 2) * 9;
-                    
-                    // Check if vehicle circle overlaps with obstacle box
-                    const closestX = Math.max(obstacleMinX, Math.min(newX, obstacleMaxX));
-                    const closestZ = Math.max(obstacleMinZ, Math.min(newZ, obstacleMaxZ));
-                    
-                    const distanceX = newX - closestX;
-                    const distanceZ = newZ - closestZ;
-                    const distanceSquared = distanceX * distanceX + distanceZ * distanceZ;
-                    
-                    if (distanceSquared < vehicleRadius * vehicleRadius) {
-                        canMove = false;
-                        break;
-                    }
-                }
-                
-            }
-            if (!canMove) break;
-        }*/
     }
     
     // Update position only if no collision
@@ -387,7 +329,7 @@ function gameLoop() {
     {
         if(deliveryStatus != gameState.currentDelivery.status)
         {
-            let _target = gameState.currentDelivery.status === 'going_to_pickup' ? pickup : dropoff;
+            let _target = getCurrentTarget();
 
             setPath(v.position, _target.position);
 
@@ -417,14 +359,25 @@ gameLoop();
 
 function setPath(v, g)
 {
+    if(g === null) return;
+
     console.log(v.x + " " + v.z + " " + g.x + " " + g.z);
-    const path = pathfinder.findPath(v, g);
+    path = pathfinder.findPath(v, g);
 
     if (path) {
         console.log("Path found with", path.length, "waypoints");
+
+        if(obstacles.length > 0)
+        {
+            for(let i = obstacles.length; i >= 0; i--)
+            {
+                scene.remove(obstacles[i]);
+            }
+            obstacles.length = 0;
+        }
         path.forEach((waypoint, i) => {
 
-            console.log(`Waypoint ${i}: Grid(${waypoint.gridX}, ${waypoint.gridZ}) World(x:${waypoint.worldPos.x}, z:${waypoint.worldPos.z})`);
+            //console.log(`Waypoint ${i}: Grid(${waypoint.gridX}, ${waypoint.gridZ}) World(x:${waypoint.worldPos.x}, z:${waypoint.worldPos.z})`);
             spawnObstacle(waypoint.gridX, waypoint.gridZ);
             //grid[waypoint.gridX][waypoint.gridZ].active = true;
             
@@ -432,4 +385,43 @@ function setPath(v, g)
         } else {
             console.log("No path found!");
         }
+
+    setInterval(() =>
+    {
+        checkOptimalPath();
+    });
+}
+
+function checkOptimalPath()
+{
+    let closestWaypoint = null;
+    let closestIndex = -1;
+    let shortestDistSq = Infinity;
+
+    const vehiclePos = vehicleMesh.position;
+
+    if(path)
+    {
+        path.forEach((waypoint, i) => {
+            const wpPos = GetPosition(waypoint.worldPos);
+    
+            const distSq = wpPos.distanceToSquared(vehiclePos);
+    
+            if (distSq < shortestDistSq) {
+                shortestDistSq = distSq;
+                closestIndex = i;
+                closestWaypoint = waypoint;
+            }
+        });
+
+    }
+        //console.log(`Waypoint ${i}: Grid(${waypoint.gridX}, ${waypoint.gridZ}) World(x:${waypoint.worldPos.x}, z:${waypoint.worldPos.z})`);
+
+    if(shortestDistSq > 200)
+    {
+        // find new path;
+        let _target = getCurrentTarget()
+
+        setPath(vehicleMesh.position, _target.position);
+    }
 }

@@ -89,7 +89,7 @@ export class AStarPathfinder {
 
     // Main A* pathfinding algorithm
     findPath(startWorldPos, goalWorldPos) {
-        const start = this.worldToGrid(startWorldPos);
+        const start = this.findStartPosition(startWorldPos);
         const goal = this.worldToGrid(goalWorldPos);
 
         // Validate start and goal positions
@@ -177,4 +177,59 @@ export class AStarPathfinder {
         
         return path;
     }
+
+    findStartPosition(worldPos)
+    {
+        const start = this.worldToGrid(worldPos);
+
+        let best = null;
+        let bestDistSq = Infinity;
+
+        const maxRadius = this.cellSize; // safety cap
+
+        for (let radius = 0; radius <= maxRadius; radius++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+                for (let dy = -radius; dy <= radius; dy++) {
+
+                    // only check the outer ring
+                    if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+
+                    const x = start.x + dx;
+                    const y = start.y + dy;
+
+                    if (!this.isValid(x, y)) continue;
+
+                    const cellPos = this.grid[x][y].position;
+
+                    const distSq =
+                        (cellPos.x - worldPos.x) ** 2 +
+                        (cellPos.z - worldPos.z) ** 2;
+
+                    if (distSq < bestDistSq) {
+                        bestDistSq = distSq;
+                        best = { x, y };
+                    }
+                }
+            }
+
+            // stop early as soon as something is found
+            if (best) break;
+        }
+
+        return best;
+    }
+}
+
+export function GetPosXZ(position)
+{
+    return { x: position.x, z: position.z };
+}
+
+export function GetPosition(worldPos)
+{
+    return new THREE.Vector3(
+        worldPos.x,
+        0,
+        worldPos.z
+    );
 }
