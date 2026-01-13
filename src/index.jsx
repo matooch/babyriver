@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { LoadCity } from "./assets/js/BuildingLoader";
 import { AStarPathfinder, GetPosition, GridBlock } from "./assets/js/pathfinding";
+import { BlockDirections } from "./assets/js/blockDirections";
+import {Car} from "./assets/js/car";
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = 100;
@@ -50,6 +52,7 @@ for(let x = 0; x < grid.length; x++)
 }
 
 const pathfinder = new AStarPathfinder(grid, CELL_SIZE, OBS_SIZE);
+const blockNav = new BlockDirections(GRID_SIZE);
 
 // Reserve starting area for vehicle (2x2 grid around spawn)
 const startGridX = 2;
@@ -137,18 +140,55 @@ renderer.setSize(WIDTH, HEIGHT);
 
 LoadCity(scene);
 
+const car = new Car(
+    grid,
+    {
+        position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: 0, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
+        maxSpeed: 1.0,
+    }
+);
+
+scene.add(car.getMesh());
+
+// Handle keyboard input
+const carKeys = {};
+window.addEventListener('keydown', (e) => {
+  carKeys[e.key.toLowerCase()] = true;
+  car.setInput({
+    forward: carKeys['w'] || false,
+    backward: carKeys['s'] || false,
+    left: carKeys['a'] || false,
+    right: carKeys['d'] || false
+  });
+});
+
+window.addEventListener('keyup', (e) => {
+  carKeys[e.key.toLowerCase()] = false;
+  car.setInput({
+    forward: carKeys['w'] || false,
+    backward: carKeys['s'] || false,
+    left: carKeys['a'] || false,
+    right: carKeys['d'] || false
+  });
+});
+
+const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.1, 1000);
+scene.add(camera);
+
+
 // Vehicle
 const vehicleMesh = new THREE.Mesh(
     new THREE.BoxGeometry(4, 2, 6),
     new THREE.MeshBasicMaterial({ color: 0xff0000 })
 );
 scene.add(vehicleMesh);
-
+/*
 // Construct the camera and make it a child of the vehicle
 const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.1, 1000);
 vehicleMesh.add(camera);
 camera.position.set(0,3,-10);
 camera.rotation.y = Math.PI;
+*/
 
 // Pickups
 const pickup = new THREE.Mesh(
@@ -185,6 +225,13 @@ function updateGaugeCluster() {
     document.getElementById('time').textContent = timeRemaining.toFixed(0) + 's';
     
     document.getElementById('score').textContent = gameState.score + ' pts';
+
+    const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
+
+    //console.log(navText.current);
+    //console.log(navText.next);
+
+    document.querySelector("#direction").textContent = navText.current + ", " + navText.next; 
 }
 
 // Game loop
@@ -202,7 +249,7 @@ function spawnObstacle(x, y)
         );
         // Position at CENTER of grid cell
         //obstacle.position.set(i * OBS_SIZE - (CELL_SIZE / 2), 1, j * OBS_SIZE - (CELL_SIZE / 2));
-        obstacle.position.set(grid[x][y].position.x, 1, grid[x][y].position.z);
+        obstacle.position.set(grid[x][y].position.x, 0, grid[x][y].position.z);
         scene.add(obstacle);
 
         obstacles.push(obstacle);
@@ -238,13 +285,23 @@ function gameLoop() {
     if (keys['d'] || keys['arrowright']) {
         v.rotation -= turnSpeed * deltaTime;
     }
-    
+
+    /*
     // Calculate new position
     v.velocity.x = Math.sin(v.rotation) * v.speed;
     v.velocity.z = Math.cos(v.rotation) * v.speed;
     
     const newX = v.position.x + v.velocity.x * deltaTime;
     const newZ = v.position.z + v.velocity.z * deltaTime;
+
+    */
+    
+    // Calculate new position
+    v.velocity.x = Math.sin(car.getRotation()) * car.getVelocity();
+    v.velocity.z = Math.cos(car.getRotation()) * car.getVelocity();
+    
+    const newX = car.getPosition().x + v.velocity.x * deltaTime;
+    const newZ = car.getPosition().z + v.velocity.z * deltaTime;
     
     // Check collision with obstacles
     const vehicleRadius = 1.5;
@@ -303,7 +360,26 @@ function gameLoop() {
     }
     
     // Power
-    v.powerLevel = Math.max(0, v.powerLevel - Math.abs(v.speed) * 0.01 * deltaTime);
+    car.powerLevel = Math.max(0, car.powerLevel - Math.abs(car.getVelocity()) * 0.01 * deltaTime);
+
+    car.update(deltaTime);
+    
+      // Update camera to follow car
+    const carPos = car.getPosition();
+    const carRot = car.getRotation();
+
+    const forward = new THREE.Vector3(
+        -Math.sin(carRot),
+        0,
+        -Math.cos(carRot)
+    );
+    camera.position.copy(carPos).addScaledVector(forward, -10);
+    /*
+    camera.position.x = carPos.x - Math.sin(carRot) * 10;
+    camera.position.z = carPos.z - Math.cos(carRot) * 10;
+    */
+    camera.position.y = carPos.y + 3;
+    camera.lookAt(carPos);
     
     // Delivery check
     if (gameState.currentDelivery) {
@@ -331,7 +407,7 @@ function gameLoop() {
         {
             let _target = getCurrentTarget();
 
-            setPath(v.position, _target.position);
+            setPath(carPos, _target.position);
 
         }
         
@@ -340,8 +416,8 @@ function gameLoop() {
     }
     
     // Update scene
-    vehicleMesh.position.set(v.position.x, 1, v.position.z);
-    vehicleMesh.rotation.y = v.rotation;
+    //vehicleMesh.position.set(v.position.x, 1, v.position.z);
+    //vehicleMesh.rotation.y = v.rotation;
 
     //console.log(v.position.x + " " + v.position.z);
     
@@ -349,7 +425,8 @@ function gameLoop() {
     //camera.position.set(v.position.x, 5, v.position.z + 1);
     //camera.rotation.y = v.rotation;
     //camera.lookAt(v.position.x, 0, v.position.z);
-    
+
+
     renderer.render(scene, camera);
     updateGaugeCluster();
     requestAnimationFrame(gameLoop);
@@ -360,12 +437,14 @@ gameLoop();
 function setPath(v, g)
 {
     if(g === null) return;
-
-    console.log(v.x + " " + v.z + " " + g.x + " " + g.z);
-    path = pathfinder.findPath(v, g);
+    
+    let x = -Math.sin(car.getRotation()) * car.getVelocity();
+    let z = -Math.cos(car.getRotation()) * car.getVelocity();
+    //console.log(v.x + " " + v.z + " " + g.x + " " + g.z);
+    path = pathfinder.findPath(v, g, {x: x, y: 0, z: z});
 
     if (path) {
-        console.log("Path found with", path.length, "waypoints");
+       // console.log("Path found with", path.length, "waypoints");
 
         if(obstacles.length > 0)
         {
@@ -389,7 +468,7 @@ function setPath(v, g)
     setInterval(() =>
     {
         checkOptimalPath();
-    });
+    }, 500);
 }
 
 function checkOptimalPath()
@@ -398,7 +477,7 @@ function checkOptimalPath()
     let closestIndex = -1;
     let shortestDistSq = Infinity;
 
-    const vehiclePos = vehicleMesh.position;
+    const vehiclePos = car.getPosition();
 
     if(path)
     {
@@ -422,6 +501,6 @@ function checkOptimalPath()
         // find new path;
         let _target = getCurrentTarget()
 
-        setPath(vehicleMesh.position, _target.position);
+        setPath(car.getPosition(), _target.position);
     }
 }

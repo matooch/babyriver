@@ -1,0 +1,276 @@
+import * as THREE from 'three';
+
+export class Car {
+  constructor(grid, options = {}) {
+    // Car parameters with defaults
+    this.grid = grid;
+    this.params = {
+      maxSpeed: options.maxSpeed || 1.0,
+      acceleration: options.acceleration || 0.01,
+      deceleration: options.deceleration || 0.01,
+      friction: options.friction || 0.01,
+      maxSteering: options.maxSteering || 0.4,
+      steeringSpeed: options.steeringSpeed || 1.0,
+      wheelbase: options.wheelbase || 8.0,
+      maxPowerLevel : options.maxPowerLevel || 100
+    };
+    
+    // Car state
+    this.speed = 0;
+    this.velocity = 0;
+    this.steering = 0;
+    this.rateOfChange = 1;
+    this.powerLevel = this.params.maxPowerLevel;
+    
+    // Input state
+    this.input = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false
+    };
+    
+    // Create the car group and meshes
+    this.group = new THREE.Group();
+    this._buildCar();
+    
+    // Set initial position if provided
+    if (options.position) {
+      this.group.position.copy(options.position);
+    }
+    
+    // Set initial rotation if provided
+    if (options.rotation !== undefined) {
+      this.group.rotation.y = options.rotation;
+    }
+  }
+  
+  _buildCar() {
+    // Car body
+    const bodyGeo = new THREE.BoxGeometry(2, 0.8, 4);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    this.body = new THREE.Mesh(bodyGeo, bodyMat);
+    this.body.position.y = 0.6;
+    this.body.castShadow = true;
+    this.group.add(this.body);
+    
+    // Car roof/cabin
+    const cabinGeo = new THREE.BoxGeometry(1.6, 0.6, 2);
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcc0000 });
+    this.cabin = new THREE.Mesh(cabinGeo, cabinMat);
+    this.cabin.position.set(0, 1.1, -0.3);
+    this.cabin.castShadow = true;
+    this.group.add(this.cabin);
+    
+    // Wheels
+    const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+    
+    this.wheels = {
+      fl: new THREE.Mesh(wheelGeo, wheelMat),
+      fr: new THREE.Mesh(wheelGeo, wheelMat),
+      rl: new THREE.Mesh(wheelGeo, wheelMat),
+      rr: new THREE.Mesh(wheelGeo, wheelMat)
+    };
+    
+    // Position wheels
+    const wheelOffset = 0.9;
+    const axleDistance = 1.5;
+    
+    this.wheels.fl.position.set(-wheelOffset, 0.3, -axleDistance);
+    this.wheels.fr.position.set(wheelOffset, 0.3, -axleDistance);
+    this.wheels.rl.position.set(-wheelOffset, 0.3, axleDistance);
+    this.wheels.rr.position.set(wheelOffset, 0.3, axleDistance);
+    
+    // Rotate wheels to face forward
+    Object.values(this.wheels).forEach(wheel => {
+      wheel.rotation.z = Math.PI / 2;
+      wheel.castShadow = true;
+      this.group.add(wheel);
+    });
+  }
+  
+  // Update car physics and movement
+  update(deltaTime, canMove = true) {
+    const dt = Math.min(deltaTime, 0.1);
+    
+      // Handle acceleration
+      if (this.input.forward) {
+        this.velocity += this.params.acceleration * dt * 60;
+        if (this.velocity > this.params.maxSpeed) {
+          this.velocity = this.params.maxSpeed;
+        }
+      } else if (this.input.backward ) {
+        this.velocity -= this.params.deceleration * dt * 60;
+        if (this.velocity < -this.params.maxSpeed * 0.5) {
+          this.velocity = -this.params.maxSpeed * 0.5;
+        }
+      } else {
+        // Apply friction
+        if (this.velocity > 0) {
+          this.velocity -= this.params.friction * dt * 60;
+          if (this.velocity < 0) this.velocity = 0;
+        } else if (this.velocity < 0) {
+          this.velocity += this.params.friction * dt * 60;
+          if (this.velocity > 0) this.velocity = 0;
+        }
+      }
+
+    
+    // Handle steering
+    if (this.input.left) {
+      this.steering += this.params.steeringSpeed * dt * this.rateOfChange;
+      if (this.steering > this.params.maxSteering) {
+        this.steering = this.params.maxSteering;
+      }
+    } else if (this.input.right) {
+      this.steering -= this.params.steeringSpeed * dt * this.rateOfChange;
+      if (this.steering < -this.params.maxSteering) {
+        this.steering = -this.params.maxSteering;
+      }
+    } else {
+      // Return to center
+      if (Math.abs(this.steering) < 0.01) {
+        this.steering = 0;
+        //this.params.maxSteering -= this.rateOfChange * dt * 2;
+      } else {
+        this.steering *= 0.85;
+      }
+    }
+    
+    // Visual wheel steering (front wheels only)
+    this.wheels.fl.rotation.y = this.steering;
+    this.wheels.fr.rotation.y = this.steering;
+    
+    // Move the car
+    if (Math.abs(this.velocity) > 0.001) {
+      // Calculate turning (Ackermann steering)
+      const angularVelocity = (this.velocity / this.params.wheelbase) * Math.tan(this.steering) * dt * 60;
+      this.group.rotation.y += angularVelocity;
+      
+      // Move forward in the direction the car is facing
+      const forward = new THREE.Vector3(
+        -Math.sin(this.group.rotation.y),
+        0,
+        -Math.cos(this.group.rotation.y)
+      );
+
+      const vehicleRadius = 1.5;
+      const moveStep = this.velocity * dt * 60;
+      const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep);
+
+      let allowedMove = moveStep;
+      for (let i = 0; i < this.grid.length; i++) {
+          for (let j = 0; j < this.grid[i].length; j++) {
+              const block = this.grid[i][j];
+              if (!block.drivable) {
+                  const halfSize = 9 / 2;
+                  const obstacleMinX = block.position.x - halfSize;
+                  const obstacleMaxX = block.position.x + halfSize;
+                  const obstacleMinZ = block.position.z - halfSize;
+                  const obstacleMaxZ = block.position.z + halfSize;
+
+                  const closestX = Math.max(obstacleMinX, Math.min(nextPosition.x, obstacleMaxX));
+                  const closestZ = Math.max(obstacleMinZ, Math.min(nextPosition.z, obstacleMaxZ));
+
+                  const distX = nextPosition.x - closestX;
+                  const distZ = nextPosition.z - closestZ;
+                  const distSq = distX*distX + distZ*distZ;
+
+                  if (distSq < vehicleRadius*vehicleRadius) {
+                      // Reduce allowed movement to stop at obstacle
+                      allowedMove = 0;
+                      break;
+                  }
+              }
+          }
+          if (allowedMove === 0) break;
+      }
+      
+      this.group.position.addScaledVector(forward, allowedMove);
+      
+      // Rotate wheels based on speed
+      const wheelRotation = this.velocity * dt * 60 * 2;
+      this.wheels.fl.rotation.x += wheelRotation;
+      this.wheels.fr.rotation.x += wheelRotation;
+      this.wheels.rl.rotation.x += wheelRotation;
+      this.wheels.rr.rotation.x += wheelRotation;
+      
+      // Body tilt
+      this.body.rotation.z = -this.steering * this.velocity * 0.05;
+      this.cabin.rotation.z = -this.steering * this.velocity * 0.05;
+      this.body.rotation.x = -this.velocity * 0.03;
+      this.cabin.rotation.x = -this.velocity * 0.03;
+    } else {
+      // Smooth out tilting when stopped
+      this.body.rotation.z *= 0.9;
+      this.body.rotation.x *= 0.9;
+      this.cabin.rotation.z *= 0.9;
+      this.cabin.rotation.x *= 0.9;
+    }
+  }
+  
+  // Set input state
+  setInput(input) {
+    this.input = { ...this.input, ...input };
+  }
+  
+  // Get current position
+  getPosition() {
+    return this.group.position.clone();
+  }
+  
+  // Set position
+  setPosition(x, y, z) {
+    this.group.position.set(x, y, z);
+  }
+  
+  // Get current rotation
+  getRotation() {
+    return this.group.rotation.y;
+  }
+
+  getFullRotation()
+  {
+    return this.group.rotation;
+  }
+  
+  // Set rotation
+  setRotation(angle) {
+    this.group.rotation.y = angle;
+  }
+  
+  // Get velocity
+  getVelocity() {
+    return this.velocity;
+  }
+  getPowerLevel()
+  {
+    return this.powerLevel;
+  }
+  
+  // Get steering angle
+  getSteeringAngle() {
+    return this.steering;
+  }
+  
+  // Update car parameters
+  updateParams(newParams) {
+    this.params = { ...this.params, ...newParams };
+  }
+  
+  // Get the Three.js group to add to scene
+  getMesh() {
+    return this.group;
+  }
+  
+  // Dispose of resources
+  dispose() {
+    this.group.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    });
+  }
+}
+
+export default Car;

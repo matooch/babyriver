@@ -8,10 +8,11 @@ export class GridBlock {
 }
 
 class PathNode {
-    constructor(x, y, parent = null) {
+    constructor(x, y, parent = null, direction = null) {
         this.x = x;
         this.y = y;
         this.parent = parent;
+        this.direction = direction; // Direction taken to reach this node {dx, dy}
         this.g = 0; // cost from start
         this.h = 0; // heuristic cost to goal
         this.f = 0; // total cost (g + h)
@@ -19,10 +20,16 @@ class PathNode {
 }
 
 export class AStarPathfinder {
-    constructor(grid, cellSize, obsSize) {
+    constructor(grid, cellSize, obsSize, options = {}) {
         this.grid = grid;
         this.cellSize = cellSize;
         this.obsSize = obsSize;
+
+        // Pathfinding options
+        this.turnPenalty = options.turnPenalty || 0.5; // Cost for changing direction
+        this.reversePenalty = options.reversePenalty || 3.0; // High cost for 180° turns
+        this.forwardBonus = options.forwardBonus || 0.3; // Reward for continuing forward
+    
     }
 
     // Convert Three.js world position (x, z) to grid coordinates
@@ -49,11 +56,65 @@ export class AStarPathfinder {
                this.grid[x] && this.grid[x][y] && 
                this.grid[x][y].placeable;
     }
+    /*
+    // Calculate turn cost based on direction change
+    calculateTurnCost(prevDirection, newDirection) {
+        if (!prevDirection) return 0; // No previous direction (start node)
+        
+        // Calculate angle between directions
+        const dotProduct = prevDirection.dx * newDirection.dx + prevDirection.dy * newDirection.dy;
+        const prevMag = Math.sqrt(prevDirection.dx ** 2 + prevDirection.dy ** 2);
+        const newMag = Math.sqrt(newDirection.dx ** 2 + newDirection.dy ** 2);
+        const cosAngle = dotProduct / (prevMag * newMag);
+        
+        // cosAngle: 1 = same direction, 0 = 90°, -1 = 180°
+        if (cosAngle > 0.9) {
+            // Nearly straight (< ~25°) - reward forward movement
+            return -this.forwardBonus;
+        } else if (cosAngle > 0) {
+            // Slight turn (25° - 90°) - small penalty
+            return this.turnPenalty * (1 - cosAngle);
+        } else if (cosAngle > -0.9) {
+            // Sharp turn (90° - 155°) - medium penalty
+            return this.turnPenalty * 2 * (1 - cosAngle);
+        } else {
+            // Reverse/180° turn - heavy penalty
+            return this.reversePenalty;
+        }
+    }
+        */
+
+    calculateTurnCost(prevDirection, newDirection) 
+    {
+        if (!prevDirection) return 0;
+
+        prevDirection = normalize(prevDirection);
+        newDirection = normalize(newDirection);
+
+        let cosAngle = prevDirection.dx * newDirection.dx + prevDirection.dy * newDirection.dy;
+        cosAngle = Math.max(-1, Math.min(1, cosAngle)); // clamp
+
+        const angle = Math.acos(cosAngle); // 0 = straight, PI = backward
+        const forwardBias = 1.0; // tweak to control preference for straight
+        const turnMultiplier = 2.0; // tweak for how much turns are penalized
+        const reverseMultiplier = 20.0; // tweak for backward penalty
+
+        if (angle < Math.PI / 6) { // <30°
+            return angle * forwardBias; // small penalty
+        } else if (angle < Math.PI / 2) { // 30°-90°
+            return angle * turnMultiplier;
+        } else if (angle < Math.PI * 5 / 6) { // 90°-150°
+            return angle * turnMultiplier * 1.5;
+        } else { // >150° backward
+            return angle * reverseMultiplier;
+        }
+    }
 
     // Calculate Manhattan distance heuristic
     heuristic(x1, y1, x2, y2) {
         return Math.abs(x1 - x2) + Math.abs(y1 - y2);
     }
+
 
     // Get 8-directional neighbors (including diagonals)
     getNeighbors(x, y) {
@@ -88,9 +149,21 @@ export class AStarPathfinder {
     }
 
     // Main A* pathfinding algorithm
-    findPath(startWorldPos, goalWorldPos) {
+    findPath(startWorldPos, goalWorldPos, vehicleVelocity) {
         const start = this.findStartPosition(startWorldPos);
         const goal = this.worldToGrid(goalWorldPos);
+
+
+        // Calculate initial direction from velocity if provided
+        let initialDirection = null;
+        if (vehicleVelocity && (vehicleVelocity.x !== 0 || vehicleVelocity.z !== 0)) {
+            console.log(vehicleVelocity);
+            const mag = Math.sqrt(vehicleVelocity.x ** 2 + vehicleVelocity.z ** 2);
+            initialDirection = {
+                dx: vehicleVelocity.x / mag,
+                dy: vehicleVelocity.z / mag
+            };
+        }
 
         // Validate start and goal positions
         if (!this.isValid(start.x, start.y)) {
@@ -104,7 +177,7 @@ export class AStarPathfinder {
 
         const openSet = [];
         const closedSet = new Set();
-        const startNode = new PathNode(start.x, start.y);
+        const startNode = new PathNode(start.x, start.y, null, initialDirection);
         startNode.h = this.heuristic(start.x, start.y, goal.x, goal.y);
         startNode.f = startNode.h;
         openSet.push(startNode);
@@ -133,13 +206,26 @@ export class AStarPathfinder {
                 
                 if (closedSet.has(neighborKey)) continue;
 
-                const tentativeG = current.g + neighbor.cost;
+                // Calculate direction to neighbor
+                /*
+                const direction = {
+                    dx: neighbor.x - current.x,
+                    dy: neighbor.y - current.y
+                };
+                */
+               const direction = normalize({dx: neighbor.x - current.x, dy: neighbor.y - current.y});
+
+                // Calculate turn cost based on previous direction
+                const turnCost = this.calculateTurnCost(current.direction, direction);
+                
+                // Total cost includes distance + turn penalty
+                const tentativeG = current.g + neighbor.cost + turnCost;
 
                 // Check if this path to neighbor is better
                 if (gScore[neighborKey] === undefined || tentativeG < gScore[neighborKey]) {
                     gScore[neighborKey] = tentativeG;
                     
-                    const neighborNode = new PathNode(neighbor.x, neighbor.y, current);
+                    const neighborNode = new PathNode(neighbor.x, neighbor.y, current, direction);
                     neighborNode.g = tentativeG;
                     neighborNode.h = this.heuristic(neighbor.x, neighbor.y, goal.x, goal.y);
                     neighborNode.f = neighborNode.g + neighborNode.h;
@@ -159,6 +245,7 @@ export class AStarPathfinder {
         console.warn("No path found from", start, "to", goal);
         return null;
     }
+
 
     // Reconstruct path from goal to start
     reconstructPath(goalNode) {
@@ -232,4 +319,11 @@ export function GetPosition(worldPos)
         0,
         worldPos.z
     );
+}
+
+function normalize(v) 
+{
+    const mag = Math.sqrt(v.dx*v.dx + v.dy*v.dy);
+    if (mag === 0) return {dx: 0, dy: 0};
+    return {dx: v.dx/mag, dy: v.dy/mag};
 }
