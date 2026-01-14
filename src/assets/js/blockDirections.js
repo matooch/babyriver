@@ -215,7 +215,7 @@ export class BlockDirections {
         const currentSegment = directions[currentSegmentIndex];
         const remainingBlocks = vehicleFacing === currentSegment.targetDirection ? currentSegment.blocks - completedBlocks : 0;
         const nextSegment = directions[currentSegmentIndex + 1] || null;
-
+        let nextAction = vehicleFacing === currentSegment.targetDirection ? nextSegment ? nextSegment.action : "" : "";
         // For the current segment, recalculate turn relative to current facing
         // (in case vehicle has drifted or turned slightly)
         let currentAction = currentSegment.action;
@@ -224,12 +224,14 @@ export class BlockDirections {
         }
 
         return {
-            current: {
+            current: 
+            {
                 action: currentAction,
                 blocksRemaining: Math.max(1, remainingBlocks)
             },
-            next: nextSegment ? {
-                action: nextSegment.action,
+            next: nextSegment ? 
+            {
+                action: nextAction,
                 targetDirection: nextSegment.targetDirection
             } : null,
             vehicleFacing: vehicleFacing
@@ -254,18 +256,27 @@ export class BlockDirections {
         }
 
         let nextText = '';
-        if (next) {
-            if (next.action === 'straight') {
+        if (next) 
+        {
+            if (next.action === 'straight') 
+            {
                 nextText = `Then continue straight`;
-            }else if(current.blocksRemaining < 1){
+            }
+            else if(next.action === "")
+            {
                 nextText = "";
-            } else {
+            }
+            else 
+            {
                 nextText = `Then turn ${next.action}`;
             }
-        }else if(current.blocksRemaining < 1){
+        }
+        else if(current.blocksRemaining < 1)
+        {
                 nextText = "";
         }
-         else {
+        else 
+        {
             nextText = 'Then you will arrive';
         }
 

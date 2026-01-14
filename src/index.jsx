@@ -15,6 +15,22 @@ const HEIGHT = 600;
 const grid = [];
 const placeable = [];
 
+function init()
+{
+    // Setup the Grid
+
+    // Setup Astar
+    // Setup Navigation
+
+    // Setup Three.js elements
+    // Canvas, Camera, Scene
+
+    // Spawn City (Buildings)
+
+    // Spawn Car
+
+}
+
 let path;
 // Populate grid
 for (let x = 0; x < CELL_SIZE; x++) 
@@ -415,18 +431,6 @@ function gameLoop() {
         deliveryStatus = gameState.currentDelivery.status;
     }
     
-    // Update scene
-    //vehicleMesh.position.set(v.position.x, 1, v.position.z);
-    //vehicleMesh.rotation.y = v.rotation;
-
-    //console.log(v.position.x + " " + v.position.z);
-    
-    //camera.position.set(v.position.x, 50, v.position.z + 30);
-    //camera.position.set(v.position.x, 5, v.position.z + 1);
-    //camera.rotation.y = v.rotation;
-    //camera.lookAt(v.position.x, 0, v.position.z);
-
-
     renderer.render(scene, camera);
     updateGaugeCluster();
     requestAnimationFrame(gameLoop);
