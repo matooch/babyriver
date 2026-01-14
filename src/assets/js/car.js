@@ -58,7 +58,7 @@ export class Car {
     const cabinGeo = new THREE.BoxGeometry(1.6, 0.6, 2);
     const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcc0000 });
     this.cabin = new THREE.Mesh(cabinGeo, cabinMat);
-    this.cabin.position.set(0, 1.1, -0.3);
+    this.cabin.position.set(0, 1.1, 0.3);
     this.cabin.castShadow = true;
     this.group.add(this.cabin);
     
@@ -88,19 +88,27 @@ export class Car {
       wheel.castShadow = true;
       this.group.add(wheel);
     });
+
+    this.group.scale.set(2,2,2);
+
+    this.group.traverse((child) => {
+        if (child.isMesh) {
+            child.layers.set(2); // only meshes
+        }
+    });
   }
   
   // Update car physics and movement
   update(deltaTime, canMove = true) {
     const dt = Math.min(deltaTime, 0.1);
-    
+
       // Handle acceleration
-      if (this.input.forward) {
+      if (this.input.forward && (this.powerLevel > 0)) {
         this.velocity += this.params.acceleration * dt * 60;
         if (this.velocity > this.params.maxSpeed) {
           this.velocity = this.params.maxSpeed;
         }
-      } else if (this.input.backward ) {
+      } else if (this.input.backward && (this.powerLevel > 0) ) {
         this.velocity -= this.params.deceleration * dt * 60;
         if (this.velocity < -this.params.maxSpeed * 0.5) {
           this.velocity = -this.params.maxSpeed * 0.5;
@@ -115,6 +123,7 @@ export class Car {
           if (this.velocity > 0) this.velocity = 0;
         }
       }
+
 
     
     // Handle steering
@@ -191,10 +200,10 @@ export class Car {
       
       // Rotate wheels based on speed
       const wheelRotation = this.velocity * dt * 60 * 2;
-      this.wheels.fl.rotation.x += wheelRotation;
-      this.wheels.fr.rotation.x += wheelRotation;
-      this.wheels.rl.rotation.x += wheelRotation;
-      this.wheels.rr.rotation.x += wheelRotation;
+      //this.wheels.fl.rotation.x += wheelRotation;
+      //this.wheels.fr.rotation.x += wheelRotation;
+      //this.wheels.rl.rotation.x += wheelRotation;
+      //this.wheels.rr.rotation.x += wheelRotation;
       
       // Body tilt
       this.body.rotation.z = -this.steering * this.velocity * 0.05;

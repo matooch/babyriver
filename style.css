@@ -20,10 +20,20 @@ h1 {
     margin-bottom: 20px;
 }
 
-#gameCanvas {
+canvas
+{
     border: 4px solid #374151;
     border-radius: 8px;
+}
+
+#gameCanvas {
+    
     margin-bottom: 20px;
+}
+#canvasView
+{
+    display: flex;
+    flex-direction: row;
 }
 
 .gauge-cluster {

@@ -23,14 +23,25 @@ export async function LoadCity(scene)
                 for(let z = 0; z < gridSize; z++)
                 {
                     const clone = model.clone(true);
+                    clone.layers.set(1);
+                    clone.traverse((child) => {
+                        if (child.isMesh) {
+                            child.layers.set(1); // only meshes
+                        }
+                    });
 
                     clone.position.set((x + 0.0) * scale, 0, (z + 0.0) * scale);
                     clone.scale.set(10, 10, 10);
 
                     const building = getRandomBuilding();
+                    if (!building) return;
                     building.position.set(clone.position.x, 0, clone.position.z);
                     building.scale.set(10, 10, 10);
-                    
+                    building.layers.set(2);
+                    building.traverse((child) => {
+                        child.layers.set(1); // apply to mesh, not just group
+                    });
+
                     //scene.add(clone);
                     cityGroup.add(clone);
                     cityGroup.add(building);
@@ -62,23 +73,27 @@ const BUILDING_PATHS =
     '/assets/models/Building_05.glb'
 ]
 
-async function loadBuildings()
-{
-    let loaded = 0;
-
-    BUILDING_PATHS.forEach((path, i) =>
-    {
-        loader.load(path, (gltf) => 
-        {
-            buildings[i] = gltf.scene;
-            loaded++;
-        });
-    });
+function loadBuildings() {
+    return Promise.all(
+        BUILDING_PATHS.map((path, i) => {
+            return new Promise((resolve, reject) => {
+                loader.load(
+                    path,
+                    (gltf) => {
+                        buildings[i] = gltf.scene;
+                        resolve();
+                    },
+                    undefined,
+                    reject
+                );
+            });
+        })
+    );
 }
 
 function getRandomBuilding() {
+    if (buildings.length === 0) return null;
     const value = Math.floor(Math.random() * buildings.length);
-    const building = buildings[value];
 
-    return building.clone(true);
+    return buildings[value].clone(true);
 }

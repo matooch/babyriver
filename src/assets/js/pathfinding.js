@@ -1,3 +1,5 @@
+import * as THREE from "three";
+
 export class GridBlock {
     constructor(position, drivable, active = false, placeable = false) {
         this.position = position; // THREE.Vector3 or {x, y, z}
@@ -157,7 +159,7 @@ export class AStarPathfinder {
         // Calculate initial direction from velocity if provided
         let initialDirection = null;
         if (vehicleVelocity && (vehicleVelocity.x !== 0 || vehicleVelocity.z !== 0)) {
-            console.log(vehicleVelocity);
+            //console.log(vehicleVelocity);
             const mag = Math.sqrt(vehicleVelocity.x ** 2 + vehicleVelocity.z ** 2);
             initialDirection = {
                 dx: vehicleVelocity.x / mag,
