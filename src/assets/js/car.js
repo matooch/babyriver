@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { OBS_SIZE, CELL_SIZE } from "../..";
+import { CachedGridCollision } from './grid';
 
 export class Car {
   constructor(grid, options = {}) {
@@ -44,6 +46,9 @@ export class Car {
     if (options.rotation !== undefined) {
       this.group.rotation.y = options.rotation;
     }
+
+    
+    this.collisionChecker = new CachedGridCollision(grid, CELL_SIZE, OBS_SIZE);
   }
   
   _buildCar() {
@@ -164,6 +169,7 @@ export class Car {
         -Math.cos(this.group.rotation.y)
       );
 
+      /*
       const vehicleRadius = 1.5;
       const moveStep = this.velocity * dt * 60;
       const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep);
@@ -173,6 +179,7 @@ export class Car {
           for (let j = 0; j < this.grid[i].length; j++) {
               const block = this.grid[i][j];
               if (!block.drivable) {
+                console.log("Checking if collision should happen");
                   const halfSize = 9 / 2;
                   const obstacleMinX = block.position.x - halfSize;
                   const obstacleMaxX = block.position.x + halfSize;
@@ -198,6 +205,26 @@ export class Car {
       }
       
       this.group.position.addScaledVector(forward, allowedMove);
+      */
+
+      //const forward = new THREE.Vector3();
+      //this.group.getWorldDirection(forward);
+      
+      const moveStep = this.velocity * dt * 60;
+      const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep);
+      
+      const vehicleRadius = 1.5; // Adjust based on your vehicle size
+      
+      // Ultra-fast collision check - only checks ~9-30 blocks instead of 10,000!
+      const result = this.collisionChecker.checkCollision(nextPosition, vehicleRadius);
+      
+      if (result.collision) {
+          this.handleCollision();
+          //return; // Don't move
+      }
+      
+      // No collision - move normally
+      this.group.position.addScaledVector(forward, moveStep);
       
       // Rotate wheels based on speed
       const wheelRotation = this.velocity * dt * 60 * 2;
@@ -207,17 +234,18 @@ export class Car {
       //this.wheels.rr.rotation.x += wheelRotation;
       
       // Body tilt
-      this.body.rotation.z = -this.steering * this.velocity * 0.05;
-      this.cabin.rotation.z = -this.steering * this.velocity * 0.05;
-      this.body.rotation.x = -this.velocity * 0.03;
-      this.cabin.rotation.x = -this.velocity * 0.03;
+      this.body.rotation.z = -this.steering * this.velocity * 0.5;
+      this.cabin.rotation.z = -this.steering * this.velocity * 0.5
+      this.cabin.rotation.x = this.velocity * 0.05;
     } else {
       // Smooth out tilting when stopped
       this.body.rotation.z *= 0.9;
       this.body.rotation.x *= 0.9;
-      this.cabin.rotation.z *= 0.9;
-      this.cabin.rotation.x *= 0.9;
+      this.cabin.rotation.z *= -0.9;
+      this.cabin.rotation.x *= -0.9;
     }
+
+    this.speed = this.velocity;
   }
   
   // Set input state
@@ -276,11 +304,12 @@ export class Car {
 
   handleCollision(collisionInfo = null)
   {
-    console.log("Handle Collision Called");
     if(this.canMove) setTimeout(() => { this.canMove = true; }, 500);   // 2 s delay
     this.canMove = false;
 
     this.velocity = -0.5;
+
+    //this.velocity = collisionInfo ? Math.normalize(collisionInfo.direction) * 0.5 : -0.5;
 
     // When a collision is detected, trigger canMove to be false, stopping player input from making the car move forward or backward
     // Set a timer to count down, so then it can reenable the bool
@@ -316,3 +345,7 @@ export class Car {
 }
 
 export default Car;
+
+function toVector(dir) {
+    return new THREE.Vector3(dir.x, 0, dir.z).normalize();
+}

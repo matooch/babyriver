@@ -161,9 +161,7 @@ function gameLoop() {
         
         // Get detailed collision info
         const collisionInfo = collisionManager.getPlayerCollisionInfo();
-        if (collisionInfo) {
-            console.log(`Hit vehicle ${collisionInfo.npcId}`);
-            console.log(`Overlap: ${collisionInfo.overlap.toFixed(2)} units`);            
+        if (collisionInfo) {        
             // Handle collision (play sound, show effect, etc.)
             car.handleCollision(collisionInfo);
         }
@@ -302,7 +300,7 @@ function checkOptimalPath()
     }
         //console.log(`Waypoint ${i}: Grid(${waypoint.gridX}, ${waypoint.gridZ}) World(x:${waypoint.worldPos.x}, z:${waypoint.worldPos.z})`);
 
-    if(shortestDistSq > 200)
+    if(shortestDistSq > 500)
     {
         // find new path;
         let _target = activeDelivery.getCurrentTarget();
