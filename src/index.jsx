@@ -5,12 +5,14 @@ import { BlockDirections } from "./assets/js/blockDirections";
 import {Car} from "./assets/js/car";
 import { initializeGrid } from "./assets/js/grid";
 import { sceneInit, scene, renderer, camera, rendererMiniMap, cameraMiniMap } from "./assets/js/scene";
-import { Delivery } from "./assets/js/target";
+import { Delivery } from "./assets/js/delivery";
 import { updateGaugeCluster } from "./assets/js/hud";
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { PathLineManager } from "./assets/js/pathLine";
+import { NPCVehicleManager } from "./assets/js/npcVehicle";
+import { VehicleCollisionManager } from "./assets/js/collisionManager";
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = 100;
@@ -26,6 +28,11 @@ let path; // Active AStar Path for Vehicle to goal
 let pathLineManager;
 
 let activeDelivery; // Delivery Class
+
+let car;
+
+let npcManager;
+let collisionManager;
 
 let line;
 
@@ -50,8 +57,40 @@ function init()
 
     pathLineManager = new PathLineManager(scene);
     // Spawn City (Buildings)
+    LoadCity(scene);
 
     // Spawn Car
+
+    // Reserve starting area for vehicle (2x2 grid around spawn)
+    const startGridX = 2;
+    const startGridZ = 2;
+
+    car = new Car(
+        grid,
+        {
+            position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: 0, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
+            maxSpeed: 1.0,
+        }
+    );
+
+    scene.add(car.getMesh());
+
+    // Spawn NPC Cars
+    // Create NPC manager
+    npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
+
+    // Spawn 10 NPC vehicles with speed of 3 units/second
+    npcManager.spawnVehicles(30, 20);
+    // Initialize collision manager
+    collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
+
+    // Set up player vehicle
+    collisionManager.setPlayerVehicle(car, 2); // radius = 5
+
+    // Add NPC vehicles
+    npcManager.vehicles.forEach((vehicle, index) => {
+        collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
+    });
 
     // Setup Keyinputs
     // Handle keyboard input
@@ -93,9 +132,7 @@ function onComplete(value)
     setupPickupGoal();
 }
 
-// Reserve starting area for vehicle (2x2 grid around spawn)
-const startGridX = 2;
-const startGridZ = 2;
+
 
 
 // Game state
@@ -103,46 +140,8 @@ const gameState = {
     score: 0
 };
 
-const keys = {};
-
-
-
-
-LoadCity(scene);
-
-const car = new Car(
-    grid,
-    {
-        position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: 0, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
-        maxSpeed: 1.0,
-    }
-);
-
-scene.add(car.getMesh());
-
 // Game loop
 let lastTime = Date.now();
-
-let doOnce = false;
-
-let obstacles = [];
-
-function spawnObstacle(x, y)
-{
-    const obstacle = new THREE.Mesh(
-            new THREE.BoxGeometry(2, 2, 2),
-            new THREE.MeshPhongMaterial({ color: 0x0000ff , flatShading: true })
-        );
-        // Position at CENTER of grid cell
-        //obstacle.position.set(i * OBS_SIZE - (CELL_SIZE / 2), 1, j * OBS_SIZE - (CELL_SIZE / 2));
-        obstacle.position.set(grid[x][y].position.x, 0, grid[x][y].position.z);
-        scene.add(obstacle);
-
-        obstacles.push(obstacle);
-
-}
-
-let deliveryStatus = "";
 
 function gameLoop() {
     const currentTime = Date.now();
@@ -153,6 +152,22 @@ function gameLoop() {
     car.powerLevel = Math.max(0, car.powerLevel - Math.abs(car.getVelocity()) * 1 * deltaTime);
 
     car.update(deltaTime);
+
+    npcManager.update(deltaTime);
+
+    // Check for collisions (very fast even with 100+ vehicles)
+    if (collisionManager.isPlayerColliding()) {
+        console.log("Player hit something!");
+        
+        // Get detailed collision info
+        const collisionInfo = collisionManager.getPlayerCollisionInfo();
+        if (collisionInfo) {
+            console.log(`Hit vehicle ${collisionInfo.npcId}`);
+            console.log(`Overlap: ${collisionInfo.overlap.toFixed(2)} units`);            
+            // Handle collision (play sound, show effect, etc.)
+            car.handleCollision(collisionInfo);
+        }
+    }
     
     // Update camera to follow car
     const carPos = car.getPosition();
@@ -166,8 +181,9 @@ function gameLoop() {
     );
 
     // Desired camera position
-    const targetPos = carPos.clone().addScaledVector(forward, -10);
-    targetPos.y = carPos.y + 3;
+    const zDistance = lerp(-20, -10, car.getVelocity());
+    const targetPos = carPos.clone().addScaledVector(forward, zDistance);
+    targetPos.y = carPos.y + lerp(4, 6, car.getVelocity())
 
     // Damping factor scaled by deltaTime
     const damping = 5; // bigger = faster catch-up
@@ -250,46 +266,6 @@ function setPath(g)
         }
 
         pathLineManager.createPathLine(path);
-        /*
-        // points array from your waypoints
-        const points = path.map(waypoint => new THREE.Vector3(waypoint.worldPos.x, 2, waypoint.worldPos.z));
-        const positions = [];
-        points.forEach(p => {
-            positions.push(p.x, p.y, p.z);
-        });
-        const lineGeometry = new LineGeometry();
-        lineGeometry.setPositions(positions);
-
-        const lineMaterial = new LineMaterial({
-            color: 0x0022ff,
-            linewidth: 25, // in world units
-        });
-        lineMaterial.resolution.set(600, 600); // required
-
-        line = new Line2(lineGeometry, lineMaterial);
-        line.computeLineDistances(); // optional for dashed lines
-        line.layers.set(3);
-        scene.add(line);
-        */
-        /*
-
-        // create the spline
-        const curve = new THREE.CatmullRomCurve3(points);
-        curve.closed = false; // change to true if you want a loop
-
-        const curvePoints = curve.getPoints(150); // 50 points along the curve
-
-        if(line)
-        {
-            scene.remove(line);
-            //line.geometry.dispose();
-        }
-
-        const geometry = new THREE.BufferGeometry().setFromPoints(curvePoints);
-        const material = new THREE.LineBasicMaterial({ color: 0x0022FF });
-        line = new THREE.Line(geometry, material);
-        scene.add(line);
-        */
 
         } else {
             console.log("No path found!");
@@ -333,4 +309,8 @@ function checkOptimalPath()
 
         setPath(_target.position);
     }
+}
+
+function lerp(start, end, t) {
+  return start + t * (end - start);
 }

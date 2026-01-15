@@ -72,7 +72,7 @@ export class Delivery
             Math.pow(vehiclePosition.z - target.z, 2)
         );
         
-        if (distance < 3) {
+        if (distance < 5) {
 
             scene.remove(this.getCurrentTarget());
 

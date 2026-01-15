@@ -21,6 +21,7 @@ export class Car {
     this.steering = 0;
     this.rateOfChange = 1;
     this.powerLevel = this.params.maxPowerLevel;
+    this.canMove = true;
     
     // Input state
     this.input = {
@@ -99,31 +100,30 @@ export class Car {
   }
   
   // Update car physics and movement
-  update(deltaTime, canMove = true) {
+  update(deltaTime) {
     const dt = Math.min(deltaTime, 0.1);
 
-      // Handle acceleration
-      if (this.input.forward && (this.powerLevel > 0)) {
-        this.velocity += this.params.acceleration * dt * 60;
-        if (this.velocity > this.params.maxSpeed) {
-          this.velocity = this.params.maxSpeed;
-        }
-      } else if (this.input.backward && (this.powerLevel > 0) ) {
-        this.velocity -= this.params.deceleration * dt * 60;
-        if (this.velocity < -this.params.maxSpeed * 0.5) {
-          this.velocity = -this.params.maxSpeed * 0.5;
-        }
-      } else {
-        // Apply friction
-        if (this.velocity > 0) {
-          this.velocity -= this.params.friction * dt * 60;
-          if (this.velocity < 0) this.velocity = 0;
-        } else if (this.velocity < 0) {
-          this.velocity += this.params.friction * dt * 60;
-          if (this.velocity > 0) this.velocity = 0;
-        }
+    // Handle acceleration
+    if (this.input.forward && (this.powerLevel > 0) && this.canMove) {
+      this.velocity += this.params.acceleration * dt * 60;
+      if (this.velocity > this.params.maxSpeed) {
+        this.velocity = this.params.maxSpeed;
       }
-
+    } else if (this.input.backward && (this.powerLevel > 0) && this.canMove) {
+      this.velocity -= this.params.deceleration * dt * 60;
+      if (this.velocity < -this.params.maxSpeed * 0.5) {
+        this.velocity = -this.params.maxSpeed * 0.5;
+      }
+    } else {
+      // Apply friction
+      if (this.velocity > 0) {
+        this.velocity -= this.params.friction * dt * 60;
+        if (this.velocity < 0) this.velocity = 0;
+      } else if (this.velocity < 0) {
+        this.velocity += this.params.friction * dt * 60;
+        if (this.velocity > 0) this.velocity = 0;
+      }
+    }
 
     
     // Handle steering
@@ -189,11 +189,12 @@ export class Car {
                   if (distSq < vehicleRadius*vehicleRadius) {
                       // Reduce allowed movement to stop at obstacle
                       allowedMove = 0;
+                      this.handleCollision();
                       break;
                   }
               }
           }
-          if (allowedMove === 0) break;
+          if (allowedMove === 0) { this.handleCollision(); break};
       }
       
       this.group.position.addScaledVector(forward, allowedMove);
@@ -271,6 +272,38 @@ export class Car {
   // Get the Three.js group to add to scene
   getMesh() {
     return this.group;
+  }
+
+  handleCollision(collisionInfo = null)
+  {
+    console.log("Handle Collision Called");
+    if(this.canMove) setTimeout(() => { this.canMove = true; }, 500);   // 2 s delay
+    this.canMove = false;
+
+    this.velocity = -0.5;
+
+    // When a collision is detected, trigger canMove to be false, stopping player input from making the car move forward or backward
+    // Set a timer to count down, so then it can reenable the bool
+    // adjust the car in the opposite direction it was moving?
+
+    /*
+      return {
+          npcId: collision.npc.id,
+          npcVehicle: collision.npc.object,
+          distance: distance,
+          overlap: overlap,
+          direction: {
+              x: dx / distance,
+              z: dz / distance
+          }
+      };
+    */  
+  }
+
+  resetCanMove()
+  {
+    console.log("Can move Reset");
+    this.canMove = true;
   }
   
   // Dispose of resources
