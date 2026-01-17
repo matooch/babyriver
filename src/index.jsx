@@ -1,10 +1,12 @@
 import * as THREE from "three";
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { LoadCity } from "./assets/js/BuildingLoader";
 import { AStarPathfinder, GetPosition, GridBlock } from "./assets/js/pathfinding";
 import { BlockDirections } from "./assets/js/blockDirections";
 import {Car} from "./assets/js/car";
 import { initializeGrid } from "./assets/js/grid";
-import { sceneInit, scene, renderer, camera, rendererMiniMap, cameraMiniMap } from "./assets/js/scene";
+import { sceneInit, scene, renderer, camera, rendererMiniMap, cameraMiniMap, composer } from "./assets/js/scene";
 import { Delivery } from "./assets/js/delivery";
 import { updateGaugeCluster } from "./assets/js/hud";
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
@@ -15,7 +17,7 @@ import { NPCVehicleManager } from "./assets/js/npcVehicle";
 import { VehicleCollisionManager } from "./assets/js/collisionManager";
 
 export const GRID_SIZE = 10;
-export const CELL_SIZE = 100;
+export const CELL_SIZE = GRID_SIZE * 10;
 
 export const OBS_SIZE = CELL_SIZE / GRID_SIZE;
 
@@ -80,7 +82,7 @@ function init()
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
 
     // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(30, 20);
+    npcManager.spawnVehicles(0, 20);
     // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
 
@@ -235,7 +237,10 @@ function gameLoop() {
 
     pathLineManager.updatePathLineSmooth(car.getPosition());
     
-    renderer.render(scene, camera);
+    //renderer.render(scene, camera);
+    composer.render();
+
+
     rendererMiniMap.render(scene, cameraMiniMap);
     updateGaugeCluster(gameState, activeDelivery, car, path);
 
