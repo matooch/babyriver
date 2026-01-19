@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBS_SIZE, CELL_SIZE } from "../..";
 import { CachedGridCollision } from './grid';
+
+const loader = new GLTFLoader();
 
 export class Car {
   constructor(grid, options = {}) {
@@ -24,6 +27,7 @@ export class Car {
     this.rateOfChange = 1;
     this.powerLevel = this.params.maxPowerLevel;
     this.canMove = true;
+    this.carBuild = false;
     
     // Input state
     this.input = {
@@ -53,6 +57,90 @@ export class Car {
   
   _buildCar() {
     // Car body
+
+    loader.load('/assets/models/Body.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        const clone = model.clone(true);
+        // Loop through the models, find the body, find the wheels, so on
+
+        this.body = clone;
+        this.body.rotation.y = Math.PI / -2;
+        
+        this.group.add(clone);
+
+        
+        
+      },
+        undefined,
+        (error) => 
+        {
+            console.error(error);
+        }
+    );
+
+    loader.load('/assets/models/Cab.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        const clone = model.clone(true);
+        // Loop through the models, find the body, find the wheels, so on
+
+        this.cabin = clone;
+        this.cabin.rotation.y = Math.PI / -2;
+        
+        this.group.add(clone);
+        
+      },
+        undefined,
+        (error) => 
+        {
+            console.error(error);
+        }
+    );
+
+    loader.load('/assets/models/Wheel.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        //const clone = model.clone(true);
+        // Loop through the models, find the body, find the wheels, so on
+
+        this.wheels = {
+          fl: model.clone(true),
+          fr: model.clone(true),
+          rl: model.clone(true),
+          rr: model.clone(true),
+        };
+    
+    
+      // Position wheels
+      const wheelOffset = 0.9;
+      const axleDistance = 1.5;
+      
+      this.wheels.fl.position.set(-wheelOffset, 0.3, -axleDistance);
+      this.wheels.fr.position.set(wheelOffset, 0.3, -axleDistance);
+      this.wheels.rl.position.set(-wheelOffset, 0.3, axleDistance);
+      this.wheels.rr.position.set(wheelOffset, 0.3, axleDistance);
+        
+      // Rotate wheels to face forward
+      Object.values(this.wheels).forEach(wheel => {
+        wheel.rotation.y = Math.PI / 2;
+        wheel.castShadow = true;
+        this.group.add(wheel);
+      });
+        
+      },
+        undefined,
+        (error) => 
+        {
+            console.error(error);
+        }
+    );
+
+    this.group.scale.set(10,10,10);
+
+    this.carBuild = true;
+
+    /*
     const bodyGeo = new THREE.BoxGeometry(2, 0.8, 4);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
     this.body = new THREE.Mesh(bodyGeo, bodyMat);
@@ -72,12 +160,14 @@ export class Car {
     const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
     
+    
     this.wheels = {
       fl: new THREE.Mesh(wheelGeo, wheelMat),
       fr: new THREE.Mesh(wheelGeo, wheelMat),
       rl: new THREE.Mesh(wheelGeo, wheelMat),
       rr: new THREE.Mesh(wheelGeo, wheelMat)
     };
+  
     
     // Position wheels
     const wheelOffset = 0.9;
@@ -94,7 +184,9 @@ export class Car {
       wheel.castShadow = true;
       this.group.add(wheel);
     });
+      */
 
+    /*
     this.group.scale.set(2,2,2);
 
     this.group.traverse((child) => {
@@ -102,12 +194,13 @@ export class Car {
             child.layers.set(2); // only meshes
         }
     });
+    */
   }
   
   // Update car physics and movement
   update(deltaTime) {
     const dt = Math.min(deltaTime, 0.1);
-
+    if(!this.carBuild || !this.body) return;
     // Handle acceleration
     if (this.input.forward && (this.powerLevel > 0) && this.canMove) {
       this.velocity += this.params.acceleration * dt * 60;
@@ -152,9 +245,13 @@ export class Car {
       }
     }
     
-    // Visual wheel steering (front wheels only)
-    this.wheels.fl.rotation.y = this.steering;
-    this.wheels.fr.rotation.y = this.steering;
+    if(this.wheels.fl && this.wheels.fr)
+    {
+      // Visual wheel steering (front wheels only)
+      this.wheels.fl.rotation.y = this.steering;
+      this.wheels.fr.rotation.y = this.steering;
+
+    }
     
     // Move the car
     if (Math.abs(this.velocity) > 0.001) {

@@ -55,7 +55,7 @@ export function sceneInit()
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     */
-    //scene.add(dirLight);
+    scene.add(dirLight);
 
     renderer.setSize(WIDTH, HEIGHT);
     rendererMiniMap.setSize(HEIGHT, HEIGHT);
