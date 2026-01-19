@@ -82,7 +82,7 @@ function init()
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
 
     // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(0, 20);
+    npcManager.spawnVehicles(30, 20);
     // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
 
@@ -237,8 +237,8 @@ function gameLoop() {
 
     pathLineManager.updatePathLineSmooth(car.getPosition());
     
-    //renderer.render(scene, camera);
-    composer.render();
+    renderer.render(scene, camera);
+    //composer.render();
 
 
     rendererMiniMap.render(scene, cameraMiniMap);

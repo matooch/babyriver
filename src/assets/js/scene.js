@@ -17,10 +17,10 @@ export const scene = new THREE.Scene();
 const miniMap = document.getElementById("miniMapCanvas");
 
 // Lighting
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
 
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+const light = new THREE.DirectionalLight(0xffffff, 2.0);
 
 export const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
 
@@ -37,28 +37,36 @@ const bg = loader.load('/assets/images/skybox.jpg');
 
 export function sceneInit()
 {
-    //scene.background = new THREE.Color(0x87ceeb);
-    bg.colorSpace = THREE.SRGBColorSpace;
-    bg.mapping = THREE.EquirectangularReflectionMapping;
+    scene.background = new THREE.Color(0x87ceeb);
+    //bg.colorSpace = THREE.SRGBColorSpace;
+    //bg.mapping = THREE.EquirectangularReflectionMapping;
 
-    scene.background = bg;
+    //scene.background = bg;
+    scene.fog = new THREE.Fog(0x87CEEB, 100, 300);
     scene.add(ambientLight);
 
-    dirLight.position.set(100, 100, 50);
+    light.castShadow = true;
+    light.position.set(-250, 800, -850);
+    light.target.position.set(-550, 40, -450);
+    scene.add(light.target);
+    
+    light.shadow.bias = -0.004;
+    light.shadow.mapSize.set(4096, 4096);
+    
+    scene.add(light);
 
-    dirLight.castShadow = true;
-    /*
-    dirLight.shadow.camera.left = -80;
-    dirLight.shadow.camera.right = 80;
-    dirLight.shadow.camera.top = 80;
-    dirLight.shadow.camera.bottom = -80;
-    dirLight.shadow.mapSize.width = 2048;
-    dirLight.shadow.mapSize.height = 2048;
-    */
-    scene.add(dirLight);
+    const cam = light.shadow.camera;
+    cam.near = 1;
+    cam.far = 2000;
+    cam.left = -1500;
+    cam.right = 1500;
+    cam.top = 1500;
+    cam.bottom = -1500;
 
     renderer.setSize(WIDTH, HEIGHT);
     rendererMiniMap.setSize(HEIGHT, HEIGHT);
+
+    renderer.shadowMap.enabled = true;
 
     camera.layers.enable(0); // default
     camera.layers.enable(1);
@@ -66,7 +74,7 @@ export function sceneInit()
     camera.layers.disable(3);
 
     scene.add(camera);
-    composer.addPass(new RenderPass(scene, camera));
+    //composer.addPass(new RenderPass(scene, camera));
 
     // 3. Configure bloom
     const bloomParams = {

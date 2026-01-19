@@ -63,13 +63,19 @@ export class Car {
         const model = gltf.scene;
         const clone = model.clone(true);
         // Loop through the models, find the body, find the wheels, so on
+        const bodyParent = new THREE.Group();
+        bodyParent.add(clone);
+        clone.rotation.y = Math.PI / -2;
+        this.body = bodyParent;
 
-        this.body = clone;
-        this.body.rotation.y = Math.PI / -2;
+        clone.traverse((child) => {
+          if (child.isMesh) {
+              child.layers.set(0); // only meshes
+              child.castShadow  = true;
+          }
+        });
         
-        this.group.add(clone);
-
-        
+        this.group.add(bodyParent);
         
       },
         undefined,
@@ -84,11 +90,20 @@ export class Car {
         const model = gltf.scene;
         const clone = model.clone(true);
         // Loop through the models, find the body, find the wheels, so on
+        const cabParent = new THREE.Group();
+        cabParent.add(clone);
+        clone.rotation.y = Math.PI / -2;
+        this.cabin = cabParent;
 
-        this.cabin = clone;
-        this.cabin.rotation.y = Math.PI / -2;
+        clone.traverse((child) => {
+          if (child.isMesh) {
+              child.layers.set(0); // only meshes
+              child.castShadow  = true;
+          }
+        });
+
         
-        this.group.add(clone);
+        this.group.add(cabParent);
         
       },
         undefined,
@@ -103,6 +118,7 @@ export class Car {
         const model = gltf.scene;
         //const clone = model.clone(true);
         // Loop through the models, find the body, find the wheels, so on
+        console.log("Wheels Loaded");
 
         this.wheels = {
           fl: model.clone(true),
@@ -113,18 +129,25 @@ export class Car {
     
     
       // Position wheels
-      const wheelOffset = 0.9;
-      const axleDistance = 1.5;
+      const wheelOffset = 0.15;
+      const axleDistance = 0.2;
+      const wheelHeight = 0.1;
       
-      this.wheels.fl.position.set(-wheelOffset, 0.3, -axleDistance);
-      this.wheels.fr.position.set(wheelOffset, 0.3, -axleDistance);
-      this.wheels.rl.position.set(-wheelOffset, 0.3, axleDistance);
-      this.wheels.rr.position.set(wheelOffset, 0.3, axleDistance);
+      this.wheels.fl.position.set(-wheelOffset, wheelHeight, -axleDistance - 0.05);
+      this.wheels.fr.position.set(wheelOffset, wheelHeight, -axleDistance - 0.05);
+      this.wheels.rl.position.set(-wheelOffset, wheelHeight, axleDistance);
+      this.wheels.rr.position.set(wheelOffset, wheelHeight, axleDistance);
         
       // Rotate wheels to face forward
       Object.values(this.wheels).forEach(wheel => {
-        wheel.rotation.y = Math.PI / 2;
+        wheel.rotation.y = Math.PI / -2;
         wheel.castShadow = true;
+        wheel.traverse((child) => {
+          if (child.isMesh) {
+              child.layers.set(0); // only meshes
+              child.castShadow  = true;
+          }
+        });
         this.group.add(wheel);
       });
         
@@ -136,7 +159,9 @@ export class Car {
         }
     );
 
-    this.group.scale.set(10,10,10);
+
+
+    this.group.scale.set(12,12,12);
 
     this.carBuild = true;
 
@@ -200,7 +225,7 @@ export class Car {
   // Update car physics and movement
   update(deltaTime) {
     const dt = Math.min(deltaTime, 0.1);
-    if(!this.carBuild || !this.body) return;
+    if(!this.carBuild || !this.body || !this.wheels) return;
     // Handle acceleration
     if (this.input.forward && (this.powerLevel > 0) && this.canMove) {
       this.velocity += this.params.acceleration * dt * 60;
@@ -248,8 +273,8 @@ export class Car {
     if(this.wheels.fl && this.wheels.fr)
     {
       // Visual wheel steering (front wheels only)
-      this.wheels.fl.rotation.y = this.steering;
-      this.wheels.fr.rotation.y = this.steering;
+      this.wheels.fl.rotation.y = this.steering + (Math.PI / -2);
+      this.wheels.fr.rotation.y = this.steering + (Math.PI /2);
 
     }
     
@@ -336,10 +361,10 @@ export class Car {
       this.cabin.rotation.x = this.velocity * 0.05;
     } else {
       // Smooth out tilting when stopped
-      this.body.rotation.z *= 0.9;
       this.body.rotation.x *= 0.9;
-      this.cabin.rotation.z *= -0.9;
+      this.body.rotation.z *= 0.9;
       this.cabin.rotation.x *= -0.9;
+      this.cabin.rotation.z *= -0.9;
     }
 
     this.speed = this.velocity;

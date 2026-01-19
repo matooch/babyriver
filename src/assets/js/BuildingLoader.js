@@ -12,7 +12,7 @@ export async function LoadCity(scene)
     await loadBuildings();
     
     loader.load(
-        '/assets/models/Road Block.glb',
+        '/assets/models/CityBlock_01.glb',
         (gltf) => {
             const model = gltf.scene;
 
@@ -27,9 +27,9 @@ export async function LoadCity(scene)
                     clone.layers.set(1);
                     clone.traverse((child) => {
                         if (child.isMesh) {
-                            child.layers.set(1); // only meshes
-                                
-
+                            child.layers.set(0); // only meshes
+                            child.castShadow  = true;
+                            child.receiveShadow = true;
                         }
                     });
 
@@ -42,10 +42,9 @@ export async function LoadCity(scene)
                     building.scale.set(10, 10, 10);
                     building.layers.set(2);
                     building.traverse((child, i) => {
-                        child.layers.set(1); // apply to mesh, not just group
-
-                        if (!child.isMesh) return;
-                        
+                        child.layers.set(0); // apply to mesh, not just group
+                        child.castShadow  = true;
+                        child.receiveShadow = true;
                             
                     });
 
@@ -73,10 +72,11 @@ const buildings = [];
 
 const BUILDING_PATHS = 
 [
-    '/assets/models/Building Block 01.glb',
-    '/assets/models/Building Block 02.glb',
-    '/assets/models/Building Block 03.glb',
-    '/assets/models/Building Block 04.glb'
+    '/assets/models/Building_01.glb',
+    '/assets/models/Building_02.glb',
+    '/assets/models/Building_03.glb',
+    '/assets/models/Building_04.glb',
+    '/assets/models/Building_05.glb'
 ]
 
 function loadBuildings() {
