@@ -61,6 +61,12 @@ function init()
     // Spawn City (Buildings)
     LoadCity(scene);
 
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x888888 });
+    const ground    = new THREE.Mesh(new THREE.PlaneGeometry(200,200), groundMat);
+    ground.rotation.x = -Math.PI/2;
+    ground.position.y = 0;
+    ground.receiveShadow = true;
+    //scene.add(ground);
     // Spawn Car
 
     // Reserve starting area for vehicle (2x2 grid around spawn)
@@ -82,7 +88,7 @@ function init()
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
 
     // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(30, 20);
+    npcManager.spawnVehicles(0, 20);
     // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
 
@@ -181,12 +187,12 @@ function gameLoop() {
     );
 
     // Desired camera position
-    const zDistance = lerp(-20, -10, car.getVelocity());
-    const targetPos = carPos.clone().addScaledVector(forward, zDistance);
-    targetPos.y = carPos.y + lerp(4, 6, car.getVelocity())
+    const zDistance = lerp(-40, -40, car.getVelocity());
+    const targetPos = carPos.clone().addScaledVector(forward, -25);
+    targetPos.y = carPos.y + lerp(11, 11, car.getVelocity())
 
     // Damping factor scaled by deltaTime
-    const damping = 5; // bigger = faster catch-up
+    const damping = 10; // bigger = faster catch-up
     const alpha = 1 - Math.exp(-damping * deltaTime); // smooth frame-rate independent lerp
 
     // Smoothly move camera
@@ -195,7 +201,7 @@ function gameLoop() {
     // Smoothly look at car
     const targetQuat = new THREE.Quaternion();
     const m = new THREE.Matrix4();
-    m.lookAt(camera.position, carPos, camera.up);
+    m.lookAt(camera.position, car.getLookAt(), camera.up);
     targetQuat.setFromRotationMatrix(m);
     camera.quaternion.slerp(targetQuat, alpha);
 
@@ -237,8 +243,8 @@ function gameLoop() {
 
     pathLineManager.updatePathLineSmooth(car.getPosition());
     
-    renderer.render(scene, camera);
-    //composer.render();
+    //renderer.render(scene, camera);
+    composer.render();
 
 
     rendererMiniMap.render(scene, cameraMiniMap);

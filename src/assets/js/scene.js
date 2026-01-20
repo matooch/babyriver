@@ -1,14 +1,15 @@
 import * as THREE from "three";
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { SAOPass } from 'three/examples/jsm/postprocessing/SAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import Car from "./car";
 import { grid } from "../..";
 
-const WIDTH = 1200; // Three.js Canvas Window
-const HEIGHT = 600;
+const WIDTH = 1200 * 2; // Three.js Canvas Window
+const HEIGHT = 600 * 2;
 
 // Three.js setup
 const canvas = document.getElementById('gameCanvas');
@@ -19,8 +20,7 @@ const miniMap = document.getElementById("miniMapCanvas");
 // Lighting
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
 
-
-const light = new THREE.DirectionalLight(0xffffff, 2.0);
+export const light = new THREE.DirectionalLight(0xffffff, 1.0);
 
 export const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
 
@@ -31,56 +31,63 @@ export const rendererMiniMap = new THREE.WebGLRenderer({ canvas: miniMap, antial
 export const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.1, 1000);
 export const cameraMiniMap = new THREE.PerspectiveCamera(60, HEIGHT / HEIGHT, 0.1, 1000);
 
-const loader = new THREE.TextureLoader();
-const bg = loader.load('/assets/images/skybox.jpg');
-
 
 export function sceneInit()
 {
-    scene.background = new THREE.Color(0x87ceeb);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.physicallyCorrectLights = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    scene.background = new THREE.Color(0xC37858);
+
     //bg.colorSpace = THREE.SRGBColorSpace;
     //bg.mapping = THREE.EquirectangularReflectionMapping;
-
+    light.layers.enableAll();
     //scene.background = bg;
-    scene.fog = new THREE.Fog(0x87CEEB, 100, 300);
+    //scene.fog = new THREE.Fog(0xC37858, 200, 300);
     scene.add(ambientLight);
 
+    light.position.set(500, 100, 500);
+    light.target.position.set(400,0,400);
     light.castShadow = true;
-    light.position.set(-250, 800, -850);
-    light.target.position.set(-550, 40, -450);
-    scene.add(light.target);
-    
-    light.shadow.bias = -0.004;
-    light.shadow.mapSize.set(4096, 4096);
+    light.shadow.bias = -0.001;
+    light.shadow.mapSize.width = 4096;
+    light.shadow.mapSize.height = 4096;
+    // Big enough orthographic frustum to cover the whole city
+    const d = 200;                 // tweak if your grid is bigger
+    light.shadow.camera.left   = -d;
+    light.shadow.camera.right  =  d;
+    light.shadow.camera.top    =  d;
+    light.shadow.camera.bottom = -d;
+    light.shadow.camera.near   = 1;
+    light.shadow.camera.far    = 500;
+    light.shadow.camera.updateProjectionMatrix();
     
     scene.add(light);
+    scene.add(light.target);
 
-    const cam = light.shadow.camera;
-    cam.near = 1;
-    cam.far = 2000;
-    cam.left = -1500;
-    cam.right = 1500;
-    cam.top = 1500;
-    cam.bottom = -1500;
-
-    renderer.setSize(WIDTH, HEIGHT);
-    rendererMiniMap.setSize(HEIGHT, HEIGHT);
-
-    renderer.shadowMap.enabled = true;
-
-    camera.layers.enable(0); // default
-    camera.layers.enable(1);
-    camera.layers.enable(2);
-    camera.layers.disable(3);
 
     scene.add(camera);
-    //composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new RenderPass(scene, camera));
 
-    // 3. Configure bloom
+    const saoPass = new SAOPass(scene, camera, false, true);
+    saoPass.params.saoBias = 0.8;
+    saoPass.params.saoIntensity = 0.3;
+    saoPass.params.saoScale = 200;
+    saoPass.params.saoKernelRadius = 50;
+    saoPass.params.saoMinResolution = 0;
+    saoPass.params.saoBlur = true;
+    saoPass.params.saoBlurRadius = 4;
+    saoPass.params.saoBlurStdDev = 2;
+    saoPass.params.saoBlurDepthCutoff = 0.01;
+
+    composer.addPass(saoPass);
+
     const bloomParams = {
-        strength: 0.3,  // intensity of glow
-        radius: 0.1,    // how far glow spreads
-        threshold: 0.5  // only pixels brighter than this glow
+    strength: 1.5,  // intensity of glow
+    radius: 0.4,    // how far it spreads
+    threshold: 0.85 // brightness cutoff for bloom
     };
 
     const bloomPass = new UnrealBloomPass(
@@ -89,7 +96,19 @@ export function sceneInit()
         bloomParams.radius,
         bloomParams.threshold
     );
-    //composer.addPass(bloomPass);
+
+    composer.addPass(bloomPass);
+
+    // Add FXAA pass for anti-aliasing
+    const fxaaPass = new ShaderPass(FXAAShader);
+    fxaaPass.material.uniforms['resolution'].value.set(
+        1 / WIDTH,
+        1 / HEIGHT
+    );
+
+    fxaaPass.material.extensions.derivatives = true;  // optional, helps some builds
+    fxaaPass.renderToScreen = true;  
+    //composer.addPass(fxaaPass);
 
 
     cameraMiniMap.position.set(0, 50, 50);

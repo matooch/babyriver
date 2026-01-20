@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBS_SIZE, CELL_SIZE } from "../..";
 import { CachedGridCollision } from './grid';
+import {light} from "./scene";
 
 const loader = new GLTFLoader();
 
 export class Car {
-  constructor(grid, options = {}) {
+  constructor(grid = null, options = {}) {
     // Car parameters with defaults
     this.grid = grid;
     this.params = {
@@ -36,9 +37,22 @@ export class Car {
       left: false,
       right: false
     };
+
+    this.colors = {
+      White: 0xE8E8E8,
+      Orange: 0xC37858,
+      Grey:   0xDDD9CE,
+      Grey2: 0xB5B2A9,
+      Black: 0x2A1F2E,
+      Blue: 0xB6BEDE
+    };
+    this.materialCache = {};
     
     // Create the car group and meshes
     this.group = new THREE.Group();
+    this.lookAt = new THREE.Group();
+    this.group.add(this.lookAt);
+    this.lookAt.position.set(0,0,-20);
     this._buildCar();
     
     // Set initial position if provided
@@ -52,7 +66,17 @@ export class Car {
     }
 
     
-    this.collisionChecker = new CachedGridCollision(grid, CELL_SIZE, OBS_SIZE);
+    if(grid) this.collisionChecker = new CachedGridCollision(grid, CELL_SIZE, OBS_SIZE);
+  }
+
+  getMaterial(name) {
+    if (!this.materialCache[name]) {
+        this.materialCache[name] = new THREE.MeshStandardMaterial({
+            color: this.colors[name],
+            flatShading: true
+        });
+    }
+    return this.materialCache[name];
   }
   
   _buildCar() {
@@ -70,8 +94,18 @@ export class Car {
 
         clone.traverse((child) => {
           if (child.isMesh) {
-              child.layers.set(0); // only meshes
+              //child.layers.set(0); // only meshes
               child.castShadow  = true;
+              child.receiveShadow = true;
+
+              if(child.material.name === "Body")
+              {
+                child.material = this.getMaterial("White");
+              }
+              else if(child.material.name === "Tint" ||child.material.name === "Glass")
+              {
+                child.material = this.getMaterial("Orange");
+              }
           }
         });
         
@@ -97,8 +131,18 @@ export class Car {
 
         clone.traverse((child) => {
           if (child.isMesh) {
-              child.layers.set(0); // only meshes
+              //child.layers.set(0); // only meshes
               child.castShadow  = true;
+              child.receiveShadow = true;
+
+              if(child.material.name === "Body")
+              {
+                child.material = this.getMaterial("Whtie");
+              }
+              else if(child.material.name === "Tint" ||child.material.name === "Glass")
+              {
+                child.material = this.getMaterial("Orange");
+              }
           }
         });
 
@@ -144,12 +188,23 @@ export class Car {
         wheel.castShadow = true;
         wheel.traverse((child) => {
           if (child.isMesh) {
-              child.layers.set(0); // only meshes
+              //child.layers.set(0); // only meshes
               child.castShadow  = true;
+              
+              if(child.material.name === "Black")
+              {
+                child.material = this.getMaterial("Black");
+              }
+              else if(child.material.name === "Grey")
+              {
+                child.material = this.getMaterial("Blue");
+              }
           }
         });
         this.group.add(wheel);
       });
+
+      this.wheels.rr.rotation.y = Math.PI / 2;
         
       },
         undefined,
@@ -161,7 +216,7 @@ export class Car {
 
 
 
-    this.group.scale.set(12,12,12);
+    this.group.scale.set(20,20,20);
 
     this.carBuild = true;
 
@@ -221,6 +276,9 @@ export class Car {
     });
     */
   }
+
+  
+  
   
   // Update car physics and movement
   update(deltaTime) {
@@ -356,18 +414,40 @@ export class Car {
       //this.wheels.rr.rotation.x += wheelRotation;
       
       // Body tilt
+      /*
       this.body.rotation.z = -this.steering * this.velocity * 0.5;
       this.cabin.rotation.z = -this.steering * this.velocity * 0.5
       this.cabin.rotation.x = this.velocity * 0.05;
+      */
+
+    // Desired target rotations
+      const targetBodyZ = -this.steering * this.velocity * 0.5;
+      const targetCabinZ = -this.steering * this.velocity * 0.5;
+      const targetCabinX = this.velocity * 0.05;
+
+      // Damping factor (smaller = slower fade, closer to 1 = faster)
+      const damping = 0.05;
+
+      // Smoothly interpolate to target rotations
+      this.body.rotation.z += (targetBodyZ - this.body.rotation.z) * damping;
+      this.cabin.rotation.z += (targetCabinZ - this.cabin.rotation.z) * damping;
+      this.cabin.rotation.x += (targetCabinX - this.cabin.rotation.x) * damping;
     } else {
       // Smooth out tilting when stopped
-      this.body.rotation.x *= 0.9;
-      this.body.rotation.z *= 0.9;
-      this.cabin.rotation.x *= -0.9;
-      this.cabin.rotation.z *= -0.9;
+      this.body.rotation.x *= 0.1;
+      this.body.rotation.z *= 0.1;
+      this.cabin.rotation.x *= -0.1;
+      this.cabin.rotation.z *= -0.1;
     }
 
     this.speed = this.velocity;
+
+    // ---- keep the light at the same height, but follow X/Z ----
+    light.position.set(this.group.position.x + 200, 100, this.group.position.z + 200);
+
+    // ---- ensure the light is looking downwards (optional) ----
+    light.target.position.set(this.group.position.x, 0, this.group.position.z);
+    light.target.updateMatrixWorld();   // required if you move target manually
   }
   
   // Set input state
@@ -378,6 +458,11 @@ export class Car {
   // Get current position
   getPosition() {
     return this.group.position.clone();
+  }
+  getLookAt()
+  {
+    const worldPos = new THREE.Vector3();
+    return this.lookAt.getWorldPosition(worldPos);
   }
   
   // Set position

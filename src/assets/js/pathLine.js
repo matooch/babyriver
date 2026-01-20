@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import Car from './car';
 
 class PathLineManager {
     constructor(scene) {
@@ -70,7 +71,11 @@ class PathLineManager {
         body.scale.set(3,3,3);
         body.rotation.set(Math.PI / 2, 0,0);
         body.layers.set(3);
-        group.add(body);
+        //group.add(body);
+        
+        const car = new Car();
+        car.getFullRotation().set(Math.PI / 2, 0,0);
+        group.add(car.getMesh());
         this.scene.add(group);
 
         return group;
