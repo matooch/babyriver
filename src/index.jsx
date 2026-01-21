@@ -228,7 +228,7 @@ function gameLoop() {
     const step = Math.PI / 2;
     const snappedRot = Math.round(carRot / step) * step;
     const targetEuler = new THREE.Euler(
-        -Math.PI / 2,   // look straight down
+        (-Math.PI / 2) + .3,   // look straight down
         snappedRot,         // rotate around Y so forward is up
         0,
         'YXZ'           // rotation order important
