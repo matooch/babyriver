@@ -6,7 +6,7 @@ import { AStarPathfinder, GetPosition, GridBlock } from "./assets/js/pathfinding
 import { BlockDirections } from "./assets/js/blockDirections";
 import {Car} from "./assets/js/car";
 import { initializeGrid } from "./assets/js/grid";
-import { sceneInit, scene, renderer, camera, rendererMiniMap, cameraMiniMap, composer } from "./assets/js/scene";
+import { sceneInit, scene, renderer, camera, rendererMiniMap, cameraMiniMap } from "./assets/js/scene";
 import { Delivery } from "./assets/js/delivery";
 import { updateGaugeCluster } from "./assets/js/hud";
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
@@ -88,7 +88,7 @@ function init()
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
 
     // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(0, 20);
+    npcManager.spawnVehicles(30, 20);
     // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
 
@@ -188,8 +188,8 @@ function gameLoop() {
 
     // Desired camera position
     const zDistance = lerp(-40, -40, car.getVelocity());
-    const targetPos = carPos.clone().addScaledVector(forward, -25);
-    targetPos.y = carPos.y + lerp(11, 11, car.getVelocity())
+    const targetPos = carPos.clone().addScaledVector(forward, -70);
+    targetPos.y = carPos.y + 50; //lerp(30, 30, car.getVelocity())
 
     // Damping factor scaled by deltaTime
     const damping = 10; // bigger = faster catch-up
@@ -243,8 +243,8 @@ function gameLoop() {
 
     pathLineManager.updatePathLineSmooth(car.getPosition());
     
-    //renderer.render(scene, camera);
-    composer.render();
+    renderer.render(scene, camera);
+    //composer.render();
 
 
     rendererMiniMap.render(scene, cameraMiniMap);

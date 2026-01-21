@@ -76,7 +76,8 @@ class PathLineManager {
         const car = new Car();
         car.getFullRotation().set(Math.PI / 2, 0,0);
         group.add(car.getMesh());
-        this.scene.add(group);
+        group.layers.set(3);
+        //this.scene.add(group);
 
         return group;
     }

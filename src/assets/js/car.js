@@ -52,7 +52,7 @@ export class Car {
     this.group = new THREE.Group();
     this.lookAt = new THREE.Group();
     this.group.add(this.lookAt);
-    this.lookAt.position.set(0,0,-20);
+    this.lookAt.position.set(0,0,-2);
     this._buildCar();
     
     // Set initial position if provided
@@ -73,6 +73,8 @@ export class Car {
     if (!this.materialCache[name]) {
         this.materialCache[name] = new THREE.MeshStandardMaterial({
             color: this.colors[name],
+            metalness: 0.1,
+            roughness: 0.5,
             flatShading: true
         });
     }

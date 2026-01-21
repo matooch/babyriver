@@ -170,6 +170,8 @@ function getMaterial(name) {
     if (!materialCache[name]) {
         materialCache[name] = new THREE.MeshStandardMaterial({
             color: colors[name],
+            metalness: 0.1,
+            roughness: 0.5,
             flatShading: true
         });
     }
@@ -207,7 +209,7 @@ export async function LoadCity(scene) {
     const matrix = new THREE.Matrix4();
 
     // --- Create instanced meshes for city block ---
-    const cityBlockMeshes = createInstancedMeshes(cityBlockProto, maxInstances, cityGroup);
+    const cityBlockMeshes = createInstancedMeshes(cityBlockProto, maxInstances, cityGroup, true);
 
     // --- Create instanced meshes for each building type ---
     const buildingMeshes = buildingProtos.map(proto =>
@@ -267,10 +269,10 @@ function buildPrototype(scene) {
 
     scene.traverse(child => {
         if (!child.isMesh) return;
-
+        
         const name = child.material.name;
         if (!colors[name]) return;
-
+        
         const geom = child.geometry.clone();
         geom.applyMatrix4(child.matrixWorld);
 
@@ -287,9 +289,16 @@ function buildPrototype(scene) {
 /**
  * Creates instanced meshes from a prototype
  */
-function createInstancedMeshes(proto, max, parent) {
+function createInstancedMeshes(proto, max, parent, isCity) {
     return proto.map(p => {
         const mesh = new THREE.InstancedMesh(p.geometry, p.material, max);
+        mesh.traverse(child => {
+            if(child.isMesh)
+            {
+                if(isCity) child.layers.set(1);
+            }
+
+        });
         parent.add(mesh);
         return mesh;
     });

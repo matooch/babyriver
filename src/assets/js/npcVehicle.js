@@ -12,7 +12,10 @@ class NPCVehicle {
         // Create a simple cube mesh for the vehicle
         const geometry = new THREE.BoxGeometry(8, 3, 7);
         const material = new THREE.MeshStandardMaterial({ 
-            color: Math.random() * 0xffffff 
+            color: 0xE8E8E8,
+            metalness: 0.1,
+            roughness: 0.5,
+            flatShading: true
         });
         this.mesh = new THREE.Mesh(geometry, material);
 
@@ -20,6 +23,8 @@ class NPCVehicle {
 
         this.group.add(this.mesh);
         this.mesh.position.set(-4.5, 0, 0);
+        this.mesh.castShadow = true;
+        this.mesh.receiveShadow = true;
         
         // Set initial position
         if (path && path.length > 0) {
