@@ -31,6 +31,7 @@ export class Delivery
             new THREE.MeshBasicMaterial({ color: 0xffff00 })
         );
         item.position.set(position.x, 2, position.z);
+        item.layers.set(1);
         return item;
     }
 

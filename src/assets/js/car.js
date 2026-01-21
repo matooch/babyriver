@@ -221,62 +221,6 @@ export class Car {
     this.group.scale.set(20,20,20);
 
     this.carBuild = true;
-
-    /*
-    const bodyGeo = new THREE.BoxGeometry(2, 0.8, 4);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
-    this.body = new THREE.Mesh(bodyGeo, bodyMat);
-    this.body.position.y = 0.6;
-    this.body.castShadow = true;
-    this.group.add(this.body);
-    
-    // Car roof/cabin
-    const cabinGeo = new THREE.BoxGeometry(1.6, 0.6, 2);
-    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcc0000 });
-    this.cabin = new THREE.Mesh(cabinGeo, cabinMat);
-    this.cabin.position.set(0, 1.1, 0.3);
-    this.cabin.castShadow = true;
-    this.group.add(this.cabin);
-    
-    // Wheels
-    const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
-    
-    
-    this.wheels = {
-      fl: new THREE.Mesh(wheelGeo, wheelMat),
-      fr: new THREE.Mesh(wheelGeo, wheelMat),
-      rl: new THREE.Mesh(wheelGeo, wheelMat),
-      rr: new THREE.Mesh(wheelGeo, wheelMat)
-    };
-  
-    
-    // Position wheels
-    const wheelOffset = 0.9;
-    const axleDistance = 1.5;
-    
-    this.wheels.fl.position.set(-wheelOffset, 0.3, -axleDistance);
-    this.wheels.fr.position.set(wheelOffset, 0.3, -axleDistance);
-    this.wheels.rl.position.set(-wheelOffset, 0.3, axleDistance);
-    this.wheels.rr.position.set(wheelOffset, 0.3, axleDistance);
-    
-    // Rotate wheels to face forward
-    Object.values(this.wheels).forEach(wheel => {
-      wheel.rotation.z = Math.PI / 2;
-      wheel.castShadow = true;
-      this.group.add(wheel);
-    });
-      */
-
-    /*
-    this.group.scale.set(2,2,2);
-
-    this.group.traverse((child) => {
-        if (child.isMesh) {
-            child.layers.set(2); // only meshes
-        }
-    });
-    */
   }
 
   
@@ -412,8 +356,8 @@ export class Car {
       const wheelRotation = this.velocity * dt * 60 * 2;
       //this.wheels.fl.rotation.x += wheelRotation;
       //this.wheels.fr.rotation.x += wheelRotation;
-      //this.wheels.rl.rotation.x += wheelRotation;
-      //this.wheels.rr.rotation.x += wheelRotation;
+      this.wheels.rl.rotation.x += wheelRotation;
+      this.wheels.rr.rotation.x += wheelRotation;
       
       // Body tilt
       /*

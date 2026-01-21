@@ -49,7 +49,7 @@ class PathLineManager {
         lineGeometry.setPositions(positions);
         
         const lineMaterial = new LineMaterial({
-            color: 0x0022ff,
+            color: 0xC37858,
             linewidth: 25,
         });
         lineMaterial.resolution.set(600, 600);

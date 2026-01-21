@@ -1,4 +1,40 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+
+const vehiclePath = [
+    "/assets/models/Pickup.glb",
+    "/assets/models/PassengerCar.glb"
+];
+
+function getPath()
+{
+    const type = Math.floor(Math.random() * vehiclePath.length);
+    return vehiclePath[type];
+}
+
+const loader = new GLTFLoader();
+
+const colors = {
+    White: 0xE8E8E8,
+    Orange: 0xC37858,
+    Grey:   0xDDD9CE,
+    Black: 0x2A1F2E,
+    "Grey 2": 0xB5B2A9
+};
+
+const materialCache = {};
+function getMaterial(name) {
+    if (!materialCache[name]) {
+        materialCache[name] = new THREE.MeshStandardMaterial({
+            color: colors[name],
+            metalness: 0.1,
+            roughness: 0.5,
+            flatShading: true
+        });
+    }
+    return materialCache[name];
+}
 
 class NPCVehicle {
     constructor(scene, startPos, targetPos, path, speed = 2) {
@@ -8,23 +44,35 @@ class NPCVehicle {
         this.currentWaypointIndex = 0;
         this.isReversing = false; // true when going back to start
         this.position = new THREE.Vector3(startPos.x, startPos.y, startPos.z);
-        
-        // Create a simple cube mesh for the vehicle
-        const geometry = new THREE.BoxGeometry(8, 3, 7);
-        const material = new THREE.MeshStandardMaterial({ 
-            color: 0xE8E8E8,
-            metalness: 0.1,
-            roughness: 0.5,
-            flatShading: true
-        });
-        this.mesh = new THREE.Mesh(geometry, material);
+        this.carBuilt = false;
+
+        loader.load(
+            getPath(),
+            (gltf) => {
+                const model = gltf.scene;
+
+                const clone = model.clone(true);
+                clone.traverse(child => {
+                    if(child.isMesh)
+                    {
+                        child.material = getMaterial(child.material.name);
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                    }
+                })
+
+                this.mesh = clone;
+                this.group.add(this.mesh);
+                this.mesh.rotation.y = Math.PI / -2;
+                this.mesh.position.set(-4.7, 0, 0);
+                this.mesh.scale.set(10,10,10);
+
+
+                this.carBuilt = true;
+            }
+        )
 
         this.group = new THREE.Group();
-
-        this.group.add(this.mesh);
-        this.mesh.position.set(-4.5, 0, 0);
-        this.mesh.castShadow = true;
-        this.mesh.receiveShadow = true;
         
         // Set initial position
         if (path && path.length > 0) {
@@ -98,7 +146,7 @@ class NPCVehicle {
     getPosition() 
     {
         const pos = new THREE.Vector3();          // temp vector – no allocations each frame!
-        this.mesh.getWorldPosition(pos);          // world‑space position of mesh origin (center)
+        if(this.mesh) this.mesh.getWorldPosition(pos);          // world‑space position of mesh origin (center)
         return { x: pos.x, y: pos.y, z: pos.z };
     }
 

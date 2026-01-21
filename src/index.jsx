@@ -76,7 +76,7 @@ function init()
     car = new Car(
         grid,
         {
-            position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: 0, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
+            position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: -0.8, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
             maxSpeed: 1.0,
         }
     );
@@ -88,7 +88,7 @@ function init()
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
 
     // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(30, 20);
+    npcManager.spawnVehicles(20, 20);
     // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
 
