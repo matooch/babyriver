@@ -234,7 +234,8 @@ export class BlockDirections {
                 action: nextAction,
                 targetDirection: nextSegment.targetDirection
             } : null,
-            vehicleFacing: vehicleFacing
+            vehicleFacing: vehicleFacing,
+            direction: directions.relativeTurn
         };
     }
 
@@ -283,7 +284,8 @@ export class BlockDirections {
         return {
             current: currentText,
             next: nextText,
-            full: `${currentText}\n${nextText}`
+            full: `${currentText}\n${nextText}`,
+            direction: current.action
         };
     }
 

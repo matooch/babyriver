@@ -15,6 +15,7 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { PathLineManager } from "./assets/js/pathLine";
 import { NPCVehicleManager } from "./assets/js/npcVehicle";
 import { VehicleCollisionManager } from "./assets/js/collisionManager";
+import { RiveElement } from "./assets/js/riveElement";
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = GRID_SIZE * 10;
@@ -37,6 +38,8 @@ let npcManager;
 let collisionManager;
 
 let line;
+
+export let gaugeCluster;
 
 function findOpenSpot()
 {
@@ -99,6 +102,9 @@ function init()
     npcManager.vehicles.forEach((vehicle, index) => {
         collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
     });
+
+    // setup rive cluster
+    gaugeCluster = new RiveElement("/assets/rive/grid_runner_gauge.riv", "riveCluster");
 
     // Setup Keyinputs
     // Handle keyboard input

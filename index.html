@@ -8,47 +8,16 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Grid Runner</h1>
+    <!--<div class="controls">
+            Controls: W/↑ Accelerate | S/↓ Brake | A/← Turn Left | D/→ Turn Right
+        </div>-->
     <div id="canvasView">
         <canvas id="gameCanvas" width="1200" height="600"></canvas>
-        <canvas id="miniMapCanvas" width="600" height="600"></canvas>
+        
     </div>
         <div class="gauge-cluster">
-            <h2 id="direction">Vehicle Gauge Cluster</h2>
-            <div class="gauge-grid">
-                <div class="gauge-item">
-                    <div class="gauge-label">Speed</div>
-                    <div class="gauge-value" id="speed">0.0</div>
-                    <div class="gauge-unit">km/h</div>
-                </div>
-                
-                <div class="gauge-item">
-                    <div class="gauge-label">Power</div>
-                    <div class="gauge-value" id="power">100%</div>
-                    <div class="power-bar">
-                        <div class="power-fill" id="powerBar" style="width: 100%"></div>
-                    </div>
-                </div>
-                
-                <div class="gauge-item">
-                    <div class="gauge-label">Next Target</div>
-                    <div class="gauge-value" id="target" style="font-size: 1.5rem;">Pickup</div>
-                </div>
-                
-                <div class="gauge-item">
-                    <div class="gauge-label">Time Remaining</div>
-                    <div class="gauge-value" id="time" style="font-size: 1.5rem;">120s</div>
-                </div>
-                
-                <div class="gauge-item full">
-                    <div class="gauge-label">Score</div>
-                    <div class="gauge-value score-value" id="score">0 pts</div>
-                </div>
-            </div>
-       
-    </div>
-        <div class="controls">
-            Controls: W/↑ Accelerate | S/↓ Brake | A/← Turn Left | D/→ Turn Right
+            <canvas id="riveCluster" width="1200" height="475"></canvas>
+            <canvas id="miniMapCanvas" width="291" height="219"></canvas>
         </div>
     <script src="/src/index.jsx" type="module"></script>
 </body>

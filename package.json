@@ -8,7 +8,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@rive-app/webgl": "^2.34.1",
+    "@rive-app/webgl2": "^2.34.1",
     "react-dom": "^19.2.3",
+    "rive": "^1.1.4",
     "three": "^0.160.1"
   },
   "devDependencies": {

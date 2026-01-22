@@ -65,7 +65,7 @@ class NPCVehicle {
                 this.group.add(this.mesh);
                 this.mesh.rotation.y = Math.PI / -2;
                 this.mesh.position.set(-4.7, 0, 0);
-                this.mesh.scale.set(10,10,10);
+                this.mesh.scale.set(8,8,8);
 
 
                 this.carBuilt = true;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBS_SIZE, CELL_SIZE } from "../..";
+import { OBS_SIZE, CELL_SIZE, gaugeCluster } from "../..";
 import { CachedGridCollision } from './grid';
 import {light} from "./scene";
 
@@ -12,9 +12,9 @@ export class Car {
     this.grid = grid;
     this.params = {
       maxSpeed: options.maxSpeed || 1.0,
-      acceleration: options.acceleration || 0.01,
+      acceleration: options.acceleration || 0.005,
       deceleration: options.deceleration || 0.01,
-      friction: options.friction || 0.01,
+      friction: options.friction || 0.005,
       maxSteering: options.maxSteering || 0.4,
       steeringSpeed: options.steeringSpeed || 1.0,
       wheelbase: options.wheelbase || 8.0,
@@ -29,6 +29,9 @@ export class Car {
     this.powerLevel = this.params.maxPowerLevel;
     this.canMove = true;
     this.carBuild = false;
+    this.health = 100;
+    this.systems = [false, false, false, false];
+    this.triggered = new Set();
     
     // Input state
     this.input = {
@@ -259,11 +262,13 @@ export class Car {
       if (this.steering > this.params.maxSteering) {
         this.steering = this.params.maxSteering;
       }
+      gaugeCluster.setNumber("turnSignals", 1);
     } else if (this.input.right) {
       this.steering -= this.params.steeringSpeed * dt * this.rateOfChange;
       if (this.steering < -this.params.maxSteering) {
         this.steering = -this.params.maxSteering;
       }
+      gaugeCluster.setNumber("turnSignals", 2);
     } else {
       // Return to center
       if (Math.abs(this.steering) < 0.01) {
@@ -272,6 +277,7 @@ export class Car {
       } else {
         this.steering *= 0.85;
       }
+      gaugeCluster.setNumber("turnSignals", 0);
     }
     
     if(this.wheels.fl && this.wheels.fr)
@@ -449,6 +455,11 @@ export class Car {
   updateParams(newParams) {
     this.params = { ...this.params, ...newParams };
   }
+
+  getMaxSpeed()
+  {
+    return this.params.maxSpeed;
+  }
   
   // Get the Three.js group to add to scene
   getMesh() {
@@ -460,26 +471,63 @@ export class Car {
     if(this.canMove) setTimeout(() => { this.canMove = true; }, 500);   // 2 s delay
     this.canMove = false;
 
+    //this.health -= Math.abs(this.velocity * 50) / 4;
+    const thresholds = [75, 50, 25, 0];
+
+    const decrement = Math.floor(Math.random() * 25) + 1;
+    this.health -= decrement;
+    if (this.health < 0) this.health = 0;            // clamp to zero
+
+    // Check each threshold that hasn't fired yet
+    thresholds.forEach((t, idx) => {
+      if (!this.triggered.has(idx) && this.health <= t) {
+        this.triggered.add(idx);              // mark as fired
+
+        const flagIdx = this.pickRandomFalseIndex();
+        if (flagIdx !== null) 
+        {
+          this.systems[flagIdx] = true;
+          let boolValue = "";
+
+          switch(flagIdx)
+          {
+            case 0:
+              boolValue = "checkEngine";
+            break;
+            case 1:
+              boolValue = "acceleration";
+            break;
+            case 2:
+              boolValue = "deceleration";
+            break;
+            case 3:
+              boolValue = "steering";
+            break;
+          }
+          gaugeCluster.setBoolean(boolValue, this.systems[flagIdx]);
+        }
+      }
+    });
+
     this.velocity = -0.5;
+
 
     //this.velocity = collisionInfo ? Math.normalize(collisionInfo.direction) * 0.5 : -0.5;
 
     // When a collision is detected, trigger canMove to be false, stopping player input from making the car move forward or backward
     // Set a timer to count down, so then it can reenable the bool
     // adjust the car in the opposite direction it was moving?
+  }
 
-    /*
-      return {
-          npcId: collision.npc.id,
-          npcVehicle: collision.npc.object,
-          distance: distance,
-          overlap: overlap,
-          direction: {
-              x: dx / distance,
-              z: dz / distance
-          }
-      };
-    */  
+  pickRandomFalseIndex() {
+    const freeIndexes = [];
+    this.systems.forEach((v, i) => { if (!v) freeIndexes.push(i); });
+
+    // should never happen – but guard anyway
+    if (freeIndexes.length === 0) return null;
+
+    const randomIdx = Math.floor(Math.random() * freeIndexes.length);
+    return freeIndexes[randomIdx];
   }
 
   resetCanMove()
