@@ -195,8 +195,8 @@ class VehicleCollisionManager {
     // Clear all vehicles
     clear() {
         this.vehicles.clear();
-        this.spatialGrid.clear();
-        this.playerVehicle = null;
+        //this.spatialGrid.clear();
+        //this.playerVehicle = null;
     }
 }
 

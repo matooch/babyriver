@@ -20,7 +20,6 @@ class PathLineManager {
 
     // Create initial path line from waypoints
     createPathLine(path) {
-        console.log('Create new Path Line');
         // Store the full path for later trimming
         this.fullPath = path;
         this.lastWaypointIndex = 0; // Reset progression

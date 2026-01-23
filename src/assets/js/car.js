@@ -18,7 +18,7 @@ export class Car {
       maxSteering: options.maxSteering || 0.4,
       steeringSpeed: options.steeringSpeed || 1.0,
       wheelbase: options.wheelbase || 8.0,
-      maxPowerLevel : options.maxPowerLevel || 10
+      maxPowerLevel : options.maxPowerLevel || 100
     };
     
     // Car state
@@ -167,7 +167,7 @@ export class Car {
         const model = gltf.scene;
         //const clone = model.clone(true);
         // Loop through the models, find the body, find the wheels, so on
-        console.log("Wheels Loaded");
+
 
         this.wheels = {
           fl: model.clone(true),
@@ -300,47 +300,6 @@ export class Car {
         0,
         -Math.cos(this.group.rotation.y)
       );
-
-      /*
-      const vehicleRadius = 1.5;
-      const moveStep = this.velocity * dt * 60;
-      const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep);
-
-      let allowedMove = moveStep;
-      for (let i = 0; i < this.grid.length; i++) {
-          for (let j = 0; j < this.grid[i].length; j++) {
-              const block = this.grid[i][j];
-              if (!block.drivable) {
-                console.log("Checking if collision should happen");
-                  const halfSize = 9 / 2;
-                  const obstacleMinX = block.position.x - halfSize;
-                  const obstacleMaxX = block.position.x + halfSize;
-                  const obstacleMinZ = block.position.z - halfSize;
-                  const obstacleMaxZ = block.position.z + halfSize;
-
-                  const closestX = Math.max(obstacleMinX, Math.min(nextPosition.x, obstacleMaxX));
-                  const closestZ = Math.max(obstacleMinZ, Math.min(nextPosition.z, obstacleMaxZ));
-
-                  const distX = nextPosition.x - closestX;
-                  const distZ = nextPosition.z - closestZ;
-                  const distSq = distX*distX + distZ*distZ;
-
-                  if (distSq < vehicleRadius*vehicleRadius) {
-                      // Reduce allowed movement to stop at obstacle
-                      allowedMove = 0;
-                      this.handleCollision();
-                      break;
-                  }
-              }
-          }
-          if (allowedMove === 0) { this.handleCollision(); break};
-      }
-      
-      this.group.position.addScaledVector(forward, allowedMove);
-      */
-
-      //const forward = new THREE.Vector3();
-      //this.group.getWorldDirection(forward);
       
       const moveStep = this.velocity * dt * 60;
       const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep);
@@ -445,6 +404,14 @@ export class Car {
   {
     return this.powerLevel;
   }
+  setPowerLevel(value)
+  {
+    this.powerLevel += value;
+    if(this.powerLevel > this.params.maxPowerLevel)
+    {
+      this.powerLevel = this.params.maxPowerLevel;
+    }
+  }
   
   // Get steering angle
   getSteeringAngle() {
@@ -458,12 +425,11 @@ export class Car {
 
   resetVehicle()
   {
-    console.log("Reset Vehicle Called");
     // Reset everything to base stats
     this.powerLevel = this.params.maxPowerLevel;
-    console.log("PowerLevel " + this.powerLevel);
     this.setRotation(0);
     this.health = 100;
+    this.velocity = 0;
     this.triggered.clear();
 
     for(let i = 0; i < this.systems.length; i++)
@@ -540,7 +506,6 @@ export class Car {
 
   resetCanMove()
   {
-    console.log("Can move Reset");
     this.canMove = true;
   }
   
@@ -570,7 +535,6 @@ export class Car {
         boolValue = "steering";
       break;
     }
-    console.log(boolValue + " " + this.systems[flagIdx] + " " + flagIdx);
     gaugeCluster.setBoolean(boolValue, this.systems[flagIdx]);
   }
 }

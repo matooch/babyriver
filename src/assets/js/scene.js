@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import Car from "./car";
-import { grid } from "../..";
+import { grid, isTouchDevice } from "../..";
 
 const WIDTH = 1200 * 2; // Three.js Canvas Window
 const HEIGHT = 600 * 2;
@@ -36,9 +36,9 @@ const bg = textureLoader.load("/assets/images/skybox-2.jpg");
 
 export function sceneInit()
 {
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isTouchDevice;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.physicallyCorrectLights = true;
+    renderer.physicallyCorrectLights = !isTouchDevice;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.outputEncoding = THREE.sRGBEncoding;
     scene.background = new THREE.Color(0xC37858);
@@ -53,7 +53,7 @@ export function sceneInit()
 
     light.position.set(500, 100, 500);
     light.target.position.set(400,0,400);
-    light.castShadow = true;
+    light.castShadow = !isTouchDevice;
     light.shadow.bias = -0.001;
     light.shadow.mapSize.width = 2048;
     light.shadow.mapSize.height = 2048;

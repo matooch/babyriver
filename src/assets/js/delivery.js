@@ -1,15 +1,18 @@
 import * as THREE from "three";
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { scene } from "./scene";
-
+const loader = new GLTFLoader();
+let time = 0;
+let angleY = 0;
 export class Delivery
 {
     constructor(pickupPos, dropOffPos, setPath, onComplete)
     {
-        this.pickup = this.spawnItem(pickupPos);
-        this.dropOff = this.spawnItem(dropOffPos);
+        this.pickup = this.spawnItem(pickupPos, "PackagePickup.glb");
+        this.dropOff = this.spawnItem(dropOffPos, "Dropoff.glb");
         //this.scene = scene;
         scene.add(this.pickup);
-        scene.add(this.dropOff);
+        //scene.add(this.dropOff);
 
         this.status = 0;
 
@@ -20,19 +23,32 @@ export class Delivery
 
         this.setPath(this.getCurrentTarget().position);
         this.onComplete = onComplete;
+        this.elapsed = 0;
     }
 
     
 
-    spawnItem(position)
+    spawnItem(position, path)
     {
-        const item = new THREE.Mesh(
-            new THREE.BoxGeometry(4, 4, 4),
-            new THREE.MeshBasicMaterial({ color: 0xffff00 })
+        let group = new THREE.Group();
+        loader.load('/assets/models/' + path,
+            (gltf) => {
+                const model = gltf.scene;
+                const clone = model.clone(true);
+
+                group.add(clone);
+                clone.scale.set(10,10,10);
+                
+                },
+                undefined,
+                (error) => 
+                {
+                    console.error(error);
+                }
         );
-        item.position.set(position.x, 2, position.z);
-        item.layers.set(1);
-        return item;
+        group.position.set(position.x, 0, position.z);
+        group.layers.set(1);
+        return group;
     }
 
     cleanUp()
@@ -60,6 +76,10 @@ export class Delivery
 
     update(vehiclePosition)
     {
+        const currentTime = Date.now();
+        const deltaTime = (currentTime - time) / 1000;
+        time = currentTime;
+        this.elapsed += deltaTime;
         // When active, we want to have the target set
         // Check vehicle poistion to the current target
         // When the target is close enought, increase the status,
@@ -75,21 +95,54 @@ export class Delivery
         
         if (distance < 5) {
 
-            scene.remove(this.getCurrentTarget());
+            this.setPickup();
+        }
 
-            this.status ++;
+        const angularSpeed = Math.PI / 4;          // 45° per second
 
+        // increase the angle by how much it should rotate this frame
+        angleY += deltaTime * angularSpeed;
 
-            if(this.status >= 2)
-            {
-                this.onComplete(this.reward);
-            }
-            else
-            {
-                this.setPath(this.getCurrentTarget().position);
-            }
+        // apply to the mesh
+
+        if(this.getCurrentTarget())
+        {
+            this.getCurrentTarget().rotation.set(0, angleY, 0);
+            const amplitude = 1.5;          // how high/low the object moves (units)
+            const frequency = 0.2;          // cycles per second
+
+            // y(t) = base + amplitude * sin(2π * frequency * t)
+            this.getCurrentTarget().position.y =
+                amplitude * Math.sin(
+                    2 * Math.PI * frequency * this.elapsed
+                );
+        } 
+        
+    }
+
+    setPickup()
+    {
+        if(this.status === 0)
+        {
+            scene.remove(this.pickup);
+            scene.add(this.dropOff);
+        }
+        else
+        {
+            scene.remove(this.dropOff);
         }
         
+        this.status++;
+
+
+        if(this.status >= 2)
+        {
+            this.onComplete(this.reward);
+        }
+        else
+        {
+            this.setPath(this.dropOff.position);
+        }
     }
 
 }

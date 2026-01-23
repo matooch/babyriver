@@ -181,7 +181,7 @@ class NPCVehicleManager {
             if (this.grid[x] && this.grid[x][z] && this.grid[x][z].placeable) {
                 return {
                     x: this.grid[x][z].position.x,
-                    y: 0,
+                    y: -0.3,
                     z: this.grid[x][z].position.z
                 };
             }

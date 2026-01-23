@@ -22,6 +22,7 @@ h1 {
 #gameCanvas {
     
     margin-bottom: 20px;
+    width: 100%;
 }
 #canvasView
 {
@@ -75,24 +76,27 @@ h1 {
 
 .gauge-cluster {
     position: relative;          /* establishes a positioning context */
-    width: 1200px;               /* or whatever you need – could be 100% */
+    max-width: 1200px;
+    width: 100%;               /* or whatever you need – could be 100% */
     margin-left: auto;  
     margin-right: auto;
 
 }
 #riveCluster
 {
+    width: 100%;
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
 }
 #miniMapCanvas {
-    position: absolute;          /* removed from normal flow */
-    top: 153px;                      /* will be overridden by JS or a hard‑coded value */
-    right: 13px;
+    position: absolute;         
+    margin-top: 12.5%;                  
+    right: 1.2%;
     z-index: 10;                 /* higher than the background canvas */
     pointer-events: none;        /* optional – lets clicks go through it */
     border-radius: 10px;
+    width: 24.2%;
 }
 
 .gauge-cluster h2 {
@@ -158,7 +162,7 @@ h1 {
 .score-value {
     color: #fbbf24;
 }
-
+/*
 button
 {
     text-decoration: none;
@@ -179,6 +183,7 @@ button:hover
     color:#9ca3af;
     transform: scale(1.1);
 }
+    */
 
 .button
 {
@@ -197,4 +202,112 @@ button:hover
 {
     background: rgba(238, 238, 238, 0.946);
     box-shadow: 4px 4px 9.2px 4px rgba(0, 0, 0, 0.0);
+}
+
+.controls {
+    position: fixed;
+    bottom: 60px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+}
+
+.control-group {
+    display: flex;
+    gap: 15px;
+}
+
+.steering-group {
+    flex-direction: row;
+    position: absolute;
+    left: 10%;
+    bottom: 10px;
+}
+
+.pedals-group {
+    flex-direction: column;
+    position: absolute;
+    right: 10%;
+    bottom: 10px;
+}
+
+.btn {
+    background: linear-gradient(145deg, #2a2a4e, #1f1f3a);
+    border: 2px solid #BA6439;
+    border-radius: 15px;
+    color: #BA6439;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+    transition: all 0.1s ease;
+    width: 70px;
+    height: 70px;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.btn:active {
+    background: linear-gradient(145deg, #1f1f3a, #2a2a4e);
+    transform: scale(0.95);
+}
+
+.btn-label {
+    font-size: 11px;
+    opacity: 0.8;
+    text-transform: uppercase;
+}
+
+.btn-key {
+    font-size: 28px;
+}
+
+/* Steering buttons - smaller and side by side */
+.steering-group .btn {
+    width: 80px;
+    height: 80px;
+}
+
+/* Gas/Brake buttons - larger and stacked */
+.pedals-group .btn {
+    width: 80px;
+    height: 80px;
+}
+
+.btn-up {
+    background: linear-gradient(145deg, #2a4e2a, #1f3a1f);
+    border-color: #BA6439;
+    color: #BA6439;
+}
+
+.btn-up:active {
+    background: linear-gradient(145deg, #1f3a1f, #2a4e2a);
+    box-shadow: 0 2px 10px rgba(74, 222, 128, 0.5);
+}
+
+.btn-down {
+    background: linear-gradient(145deg, #4e2a2a, #3a1f1f);
+    border-color: #BA6439;
+    color: #BA6439;
+}
+
+.btn-down:active {
+    background: linear-gradient(145deg, #3a1f1f, #4e2a2a);
+}
+
+.status {
+    margin-top: 10px;
+    font-size: 14px;
+    color: #aaa;
+}
+
+@media (min-width: 768px) {
+    .controls {
+        bottom: 60px;
+    }
 }

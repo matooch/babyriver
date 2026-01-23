@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { SimpleCollisionDetector } from './collisionManager';
+import { GLTFLoader } from 'three/examples/jsm/Addons.js';
+let angleY = 0;
+let time = 0;
+const loader = new GLTFLoader();
 export class StartGameTarget
 {
     constructor(car, scene, callback, setPath)
@@ -13,23 +17,39 @@ export class StartGameTarget
         this.callback = callback;
 
         this.checkForCollision = true;
+        this.elapsed = 0;
 
         setPath(this.item.position);
     }
 
     spawnGameStartGoal()
     {
-        const item = new THREE.Mesh(
-            new THREE.BoxGeometry(4, 4, 4),
-            new THREE.MeshBasicMaterial({ color: 0xffff00 })
+        let group = new THREE.Group();
+        loader.load('/assets/models/start.glb',
+            (gltf) => {
+                const model = gltf.scene;
+                const clone = model.clone(true);
+
+                group.add(clone);
+                clone.scale.set(10,10,10);
+                
+                },
+                undefined,
+                (error) => 
+                {
+                    console.error(error);
+                }
         );
-        item.position.set(this.car.getPosition().x, 2, this.car.getPosition().z - 50);
-        item.layers.set(1);
-        return item;
+        group.position.set(this.car.getPosition().x, 2, this.car.getPosition().z - 50);
+        group.layers.set(1);
+        return group;
     }
 
     update()
     {
+        const currentTime = Date.now();
+        const deltaTime = (currentTime - time) / 1000;
+        time = currentTime;
         this.collision = SimpleCollisionDetector.checkPlayerCollision(
             this.car.getPosition(),
             1.5, // player radius
@@ -41,15 +61,47 @@ export class StartGameTarget
             this.onTrigger();
         }
 
+        const angularSpeed = Math.PI / 4;          // 45° per second
+
+        // increase the angle by how much it should rotate this frame
+        angleY += deltaTime * angularSpeed;
+
+        // apply to the mesh
+
+        if(this.item)
+        {
+            this.item.rotation.set(0, angleY, 0);
+            const amplitude = 1.5;          // how high/low the object moves (units)
+            const frequency = 0.2;          // cycles per second
+
+            // y(t) = base + amplitude * sin(2π * frequency * t)
+            this.item.position.y =
+                amplitude * Math.sin(
+                    2 * Math.PI * frequency * this.elapsed
+                );
+        } 
+
     }
 
     onTrigger()
     {
         if(!this.checkForCollision) return;
-        console.log("On Trigger called");
         this.callback();
         this.scene.remove(this.item);
         this.checkForCollision = false;
+    }
+
+    clear()
+    {
+        if(this.item)
+        {
+            this.scene.remove(this.item);
+        }
+    }
+
+    getItem()
+    {
+        return this.item;
     }
 }
 

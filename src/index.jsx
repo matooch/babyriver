@@ -17,6 +17,9 @@ import { NPCVehicleManager } from "./assets/js/npcVehicle";
 import { VehicleCollisionManager } from "./assets/js/collisionManager";
 import { RiveElement } from "./assets/js/riveElement";
 import { StartGameTarget } from "./assets/js/gameStartToken";
+import { PickupManager } from "./assets/js/pickup";
+
+export let isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = GRID_SIZE * 10;
@@ -34,9 +37,11 @@ let pathLineManager;
 let activeDelivery; // Delivery Class
 
 let car;
+const carKeys = {};
 
 let npcManager;
 let collisionManager;
+let pickupManager;
 
 let line;
 
@@ -114,34 +119,88 @@ function init()
     // Set up player vehicle
     collisionManager.setPlayerVehicle(car, 2); // radius = 5
 
+    pickupManager = new PickupManager(scene, grid, CELL_SIZE, OBS_SIZE, car, () => car.setPowerLevel(20));
+
     // setup rive cluster
     gaugeCluster = new RiveElement("/assets/rive/grid_runner_gauge.riv", "riveCluster");
 
     // Setup Keyinputs
     // Handle keyboard input
-    const carKeys = {};
+    // Original keyboard support
     window.addEventListener('keydown', (e) => {
         carKeys[e.key.toLowerCase()] = true;
-        car.setInput({
-            forward: carKeys['w'] || false,
-            backward: carKeys['s'] || false,
-            left: carKeys['a'] || false,
-            right: carKeys['d'] || false
-        });
+        updateCarInput();
     });
-
+    
     window.addEventListener('keyup', (e) => {
         carKeys[e.key.toLowerCase()] = false;
-        car.setInput({
-            forward: carKeys['w'] || false,
-            backward: carKeys['s'] || false,
-            left: carKeys['a'] || false,
-            right: carKeys['d'] || false
-        });
+        updateCarInput();
     });
+
+        // MOBILE BUTTON CONTROLS
+    // Touch start - set key as pressed
+    document.getElementById('btnW').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        carKeys['w'] = true;
+        updateCarInput();
+    });
+
+    document.getElementById('btnA').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        carKeys['a'] = true;
+        updateCarInput();
+    });
+
+    document.getElementById('btnS').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        carKeys['s'] = true;
+        updateCarInput();
+    });
+
+    document.getElementById('btnD').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        carKeys['d'] = true;
+        updateCarInput();
+    });
+
+    // Touch end - release key
+    document.getElementById('btnW').addEventListener('touchend', (e) => {
+        e.preventDefault();
+        carKeys['w'] = false;
+        updateCarInput();
+    });
+
+    document.getElementById('btnA').addEventListener('touchend', (e) => {
+        e.preventDefault();
+        carKeys['a'] = false;
+        updateCarInput();
+    });
+
+    document.getElementById('btnS').addEventListener('touchend', (e) => {
+        e.preventDefault();
+        carKeys['s'] = false;
+        updateCarInput();
+    });
+
+    document.getElementById('btnD').addEventListener('touchend', (e) => {
+        e.preventDefault();
+        carKeys['d'] = false;
+        updateCarInput();
+    });
+
+    document.getElementById("control").style.display = isTouchDevice ? "grid" : "none";
 
     //setupPickupGoal();
     startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
+}
+
+function updateCarInput() {
+    car.setInput({
+        forward: carKeys['w'] || false,
+        backward: carKeys['s'] || false,
+        left: carKeys['a'] || false,
+        right: carKeys['d'] || false
+    });
 }
 
 function startGameLoop()
@@ -155,6 +214,8 @@ function startGameLoop()
         collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
     });
     setupPickupGoal();
+
+    pickupManager.loop();
 }
 
 // Call this to setup a new Delivery
@@ -220,9 +281,10 @@ function gameLoop() {
 
     npcManager.update(deltaTime);
 
+    pickupManager.update();
+
     // Check for collisions (very fast even with 100+ vehicles)
     if (collisionManager.isPlayerColliding()) {
-        console.log("Player hit something!");
         
         // Get detailed collision info
         const collisionInfo = collisionManager.getPlayerCollisionInfo();
@@ -296,7 +358,7 @@ function gameLoop() {
     // Smoothly rotate camera
     cameraMiniMap.quaternion.slerp(targetQuatMini, dampingMini);
 
-    if(activeDelivery) activeDelivery.update(car.getPosition());
+    if(activeDelivery) activeDelivery.update(car.getPosition(), deltaTime);
 
     pathLineManager.updatePathLineSmooth(car.getPosition());
     
@@ -371,7 +433,7 @@ function checkOptimalPath()
     if(shortestDistSq > 500)
     {
         // find new path;
-        let _target = activeDelivery.getCurrentTarget();
+        let _target = activeDelivery ? activeDelivery.getCurrentTarget() : startGameTarget.getItem();
 
         setPath(_target.position);
     }
@@ -409,6 +471,8 @@ function restartGame()
     car.setPosition(startPosition.x, startPosition.y, startPosition.z);
     car.resetVehicle();
     npcManager.clearVehicles();
+    startGameTarget.clear();
+    collisionManager.clear();
     isGameOver = false;
     if(activeDelivery) activeDelivery.cleanUp();
     startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
