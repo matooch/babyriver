@@ -18,30 +18,35 @@ export function updateGaugeCluster(gameState, activeDelivery, car, path = null)
     // Pad each part with a leading zero if needed, then join them
     const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     gaugeCluster.setString("timeRemaining", formattedTime);
-
-    const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
-    gaugeCluster.setString("directions", navText.current);
-
-    let directionArrow = 0;
-    switch(navText.direction)
-    {
-        case "straight":
-            directionArrow = 1;
-        break;
-        case "left":
-            directionArrow = 3;
-        break;
-        case "right":
-            directionArrow = 2;
-        break;
-        default:
-            directionArrow = 0;
-        break;
-    }
-
-    gaugeCluster.setNumber("directionArrow", directionArrow);
-
     gaugeCluster.setNumber("vehicleStatus", car.health);
+    
+    const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
+    if(navText.current != null)
+    {
+        gaugeCluster.setString("directions", navText.current);
+    
+        let directionArrow = 0;
+        switch(navText.direction)
+        {
+            case "straight":
+                directionArrow = 1;
+            break;
+            case "left":
+                directionArrow = 3;
+            break;
+            case "right":
+                directionArrow = 2;
+            break;
+            default:
+                directionArrow = 0;
+            break;
+        }
+    
+        gaugeCluster.setNumber("directionArrow", directionArrow);
+    
+        
+
+    }
     /*
     document.getElementById('speed').textContent = Math.abs(car.getVelocity() * 100).toFixed(1);
     document.getElementById('power').textContent = car.getPowerLevel().toFixed(0) + '%';

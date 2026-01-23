@@ -18,7 +18,7 @@ export class Car {
       maxSteering: options.maxSteering || 0.4,
       steeringSpeed: options.steeringSpeed || 1.0,
       wheelbase: options.wheelbase || 8.0,
-      maxPowerLevel : options.maxPowerLevel || 100
+      maxPowerLevel : options.maxPowerLevel || 10
     };
     
     // Car state
@@ -456,6 +456,23 @@ export class Car {
     this.params = { ...this.params, ...newParams };
   }
 
+  resetVehicle()
+  {
+    console.log("Reset Vehicle Called");
+    // Reset everything to base stats
+    this.powerLevel = this.params.maxPowerLevel;
+    console.log("PowerLevel " + this.powerLevel);
+    this.setRotation(0);
+    this.health = 100;
+    this.triggered.clear();
+
+    for(let i = 0; i < this.systems.length; i++)
+    {
+      this.systems[i] = false;
+      this.setGaugeCluster(i);
+    }
+  }
+
   getMaxSpeed()
   {
     return this.params.maxSpeed;
@@ -468,9 +485,9 @@ export class Car {
 
   handleCollision(collisionInfo = null)
   {
+    if(!this.canMove) return;
     if(this.canMove) setTimeout(() => { this.canMove = true; }, 500);   // 2 s delay
     this.canMove = false;
-
     //this.health -= Math.abs(this.velocity * 50) / 4;
     const thresholds = [75, 50, 25, 0];
 
@@ -487,29 +504,20 @@ export class Car {
         if (flagIdx !== null) 
         {
           this.systems[flagIdx] = true;
-          let boolValue = "";
 
-          switch(flagIdx)
-          {
-            case 0:
-              boolValue = "checkEngine";
-            break;
-            case 1:
-              boolValue = "acceleration";
-            break;
-            case 2:
-              boolValue = "deceleration";
-            break;
-            case 3:
-              boolValue = "steering";
-            break;
-          }
-          gaugeCluster.setBoolean(boolValue, this.systems[flagIdx]);
+          this.setGaugeCluster(flagIdx);
         }
       }
     });
 
-    this.velocity = -0.5;
+    if(this.velocity > 0)
+    {
+      this.velocity = -0.5;
+    }
+    else
+    {
+      this.velocity = 0.5;
+    }
 
 
     //this.velocity = collisionInfo ? Math.normalize(collisionInfo.direction) * 0.5 : -0.5;
@@ -542,6 +550,28 @@ export class Car {
       if (child.geometry) child.geometry.dispose();
       if (child.material) child.material.dispose();
     });
+  }
+
+  setGaugeCluster(flagIdx)
+  {
+    let boolValue = "";
+    switch(flagIdx)
+    {
+      case 0:
+        boolValue = "checkEngine";
+      break;
+      case 1:
+        boolValue = "acceleration";
+      break;
+      case 2:
+        boolValue = "deceleration";
+      break;
+      case 3:
+        boolValue = "steering";
+      break;
+    }
+    console.log(boolValue + " " + this.systems[flagIdx] + " " + flagIdx);
+    gaugeCluster.setBoolean(boolValue, this.systems[flagIdx]);
   }
 }
 

@@ -16,6 +16,7 @@ import { PathLineManager } from "./assets/js/pathLine";
 import { NPCVehicleManager } from "./assets/js/npcVehicle";
 import { VehicleCollisionManager } from "./assets/js/collisionManager";
 import { RiveElement } from "./assets/js/riveElement";
+import { StartGameTarget } from "./assets/js/gameStartToken";
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = GRID_SIZE * 10;
@@ -39,7 +40,30 @@ let collisionManager;
 
 let line;
 
+let startGameTarget;
+
+let isGameReady = false;
+
+const loadingScreen = document.getElementById('loadingScreen');
+const progressBar   = document.getElementById('progressBar');
+
 export let gaugeCluster;
+
+let progressValue = 0;
+let progressMax = 1;
+
+// Reserve starting area for vehicle (2x2 grid around spawn)
+const startGridX = 2;
+const startGridZ = 2;
+const startPosition = {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: -0.8, z: startGridZ * CELL_SIZE + CELL_SIZE / 2};
+
+function updateOverallProgress() {
+
+  // compute weighted average
+
+  progressBar.style.width = `${Math.round(progressValue * 70)}%`;
+
+}
 
 function findOpenSpot()
 {
@@ -72,14 +96,10 @@ function init()
     //scene.add(ground);
     // Spawn Car
 
-    // Reserve starting area for vehicle (2x2 grid around spawn)
-    const startGridX = 2;
-    const startGridZ = 2;
-
     car = new Car(
         grid,
         {
-            position: {x: startGridX * CELL_SIZE + CELL_SIZE / 2, y: -0.8, z: startGridZ * CELL_SIZE + CELL_SIZE / 2},
+            position: startPosition,
             maxSpeed: 1.0,
         }
     );
@@ -89,19 +109,10 @@ function init()
     // Spawn NPC Cars
     // Create NPC manager
     npcManager = new NPCVehicleManager(scene, pathfinder, grid, CELL_SIZE, OBS_SIZE);
-
-    // Spawn 10 NPC vehicles with speed of 3 units/second
-    npcManager.spawnVehicles(20, 20);
-    // Initialize collision manager
     collisionManager = new VehicleCollisionManager(50); // 50 unit grid cells
-
+    
     // Set up player vehicle
     collisionManager.setPlayerVehicle(car, 2); // radius = 5
-
-    // Add NPC vehicles
-    npcManager.vehicles.forEach((vehicle, index) => {
-        collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
-    });
 
     // setup rive cluster
     gaugeCluster = new RiveElement("/assets/rive/grid_runner_gauge.riv", "riveCluster");
@@ -129,6 +140,20 @@ function init()
         });
     });
 
+    //setupPickupGoal();
+    startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
+}
+
+function startGameLoop()
+{
+    // Spawn 10 NPC vehicles with speed of 3 units/second
+    npcManager.spawnVehicles(20, 20);
+    // Initialize collision manager
+
+    // Add NPC vehicles
+    npcManager.vehicles.forEach((vehicle, index) => {
+        collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
+    });
     setupPickupGoal();
 }
 
@@ -149,6 +174,7 @@ function onComplete(value)
 
 
 
+
 // Game state
 const gameState = {
     score: 0
@@ -156,14 +182,39 @@ const gameState = {
 
 // Game loop
 let lastTime = Date.now();
+let isGameOver = false;
 
 function gameLoop() {
+    
     const currentTime = Date.now();
     const deltaTime = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
-    
+
+    if(!isGameReady)
+    {
+        if(progressValue <= progressMax)
+        {
+            updateOverallProgress();
+            progressValue += deltaTime;
+        }
+        else
+        {
+            isGameReady = true;
+            setTimeout(disableLoadingScreen, 500);
+        }
+        requestAnimationFrame(gameLoop);
+        return;
+    } 
+    if(startGameTarget) startGameTarget.update();
+
     // Power
     car.powerLevel = Math.max(0, car.powerLevel - Math.abs(car.getVelocity()) * 1 * deltaTime);
+    if(!isGameOver && car.powerLevel <= 0)
+    {
+        // setTimeout end game loop
+        // give a momeent of potential 0 before player dies
+        setTimeout(endGameLoop(), 2000);
+    }
 
     car.update(deltaTime);
 
@@ -328,4 +379,37 @@ function checkOptimalPath()
 
 function lerp(start, end, t) {
   return start + t * (end - start);
+}
+
+
+function disableLoadingScreen()
+{
+    loadingScreen.classList.add("hidden");
+}
+
+const gameOverScreen = document.querySelector("#gameOverScreen");
+const finalScore = document.querySelector("#finalScore");
+const restartButton = document.querySelector("#restartButton");
+
+restartButton.addEventListener("click", () =>
+{
+    restartGame();
+});
+
+function endGameLoop()
+{
+    gameOverScreen.classList.add("visible");
+    finalScore.textContent = "Final Score: " + gameState.score;
+    isGameOver = true;
+}
+
+function restartGame()
+{
+    gameOverScreen.classList.remove("visible");
+    car.setPosition(startPosition.x, startPosition.y, startPosition.z);
+    car.resetVehicle();
+    npcManager.clearVehicles();
+    isGameOver = false;
+    if(activeDelivery) activeDelivery.cleanUp();
+    startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
 }

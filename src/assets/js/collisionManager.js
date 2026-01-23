@@ -259,8 +259,8 @@ collisionManager.removeVehicle('npc_5');
 class SimpleCollisionDetector {
     static checkPlayerCollision(playerPos, playerRadius, vehicles, vehicleRadius = 5) {
         for (const vehicle of vehicles) {
-            const dx = vehicle.object.getPosition().x - playerPos.x;
-            const dz = vehicle.object.getPosition().z - playerPos.z;
+            const dx = vehicle.position.x - playerPos.x;
+            const dz = vehicle.position.z - playerPos.z;
             const distanceSquared = dx * dx + dz * dz;
             const minDistance = playerRadius + vehicleRadius;
             

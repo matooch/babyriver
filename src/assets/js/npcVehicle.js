@@ -154,8 +154,8 @@ class NPCVehicle {
     dispose() {
         this.scene.remove(this.group);
         this.scene.remove(this.mesh);
-        this.mesh.geometry.dispose();
-        this.mesh.material.dispose();
+        //this.mesh.geometry.dispose();
+        //this.mesh.material.dispose();
     }
 }
 

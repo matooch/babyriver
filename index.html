@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <title>Grid Runner</title>
     <!--<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>-->
     <link rel="stylesheet" href="style.css">
@@ -19,6 +21,17 @@
             <canvas id="riveCluster" width="1200" height="475"></canvas>
             <canvas id="miniMapCanvas" width="291" height="219"></canvas>
         </div>
+
+    <div id="loadingScreen">
+        <div id="progressBar"></div>
+    </div>
+    <div id="gameOverScreen">
+        <div class="center">
+            <h1>Game Over</h1>
+            <h2 id="finalScore">Final Score: </h2>
+            <button id="restartButton">Restart Game</button>
+        </div>
+    </div>
     <script src="/src/index.jsx" type="module"></script>
 </body>
 </html>
