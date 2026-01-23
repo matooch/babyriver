@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBS_SIZE, CELL_SIZE, gaugeCluster } from "../..";
+import { OBS_SIZE, CELL_SIZE, gaugeCluster, activeDelivery } from "../..";
 import { CachedGridCollision } from './grid';
 import {light} from "./scene";
 
@@ -30,6 +30,7 @@ export class Car {
     this.canMove = true;
     this.carBuild = false;
     this.health = 100;
+    this.packageHealth = 0;
     this.systems = [false, false, false, false];
     this.triggered = new Set();
     
@@ -87,7 +88,7 @@ export class Car {
   _buildCar() {
     // Car body
 
-    loader.load('/assets/models/Body.glb',
+    loader.load('assets/models/Body.glb',
       (gltf) => {
         const model = gltf.scene;
         const clone = model.clone(true);
@@ -124,7 +125,7 @@ export class Car {
         }
     );
 
-    loader.load('/assets/models/Cab.glb',
+    loader.load('assets/models/Cab.glb',
       (gltf) => {
         const model = gltf.scene;
         const clone = model.clone(true);
@@ -162,7 +163,7 @@ export class Car {
         }
     );
 
-    loader.load('/assets/models/Wheel.glb',
+    loader.load('assets/models/Wheel.glb',
       (gltf) => {
         const model = gltf.scene;
         //const clone = model.clone(true);
@@ -255,7 +256,6 @@ export class Car {
       }
     }
 
-    
     // Handle steering
     if (this.input.left) {
       this.steering += this.params.steeringSpeed * dt * this.rateOfChange;
@@ -308,8 +308,15 @@ export class Car {
       
       // Ultra-fast collision check - only checks ~9-30 blocks instead of 10,000!
       const result = this.collisionChecker.checkCollision(nextPosition, vehicleRadius);
+
+      let canMove = true;
+
+      if(nextPosition.x > 960 || nextPosition.x < -60 || nextPosition.z > 960 || nextPosition.z < -60)
+      {
+        canMove = false;
+      }
       
-      if (result.collision) {
+      if (result.collision || canMove === false) {
           this.handleCollision();
           //return; // Don't move
       }
@@ -459,6 +466,9 @@ export class Car {
 
     const decrement = Math.floor(Math.random() * 25) + 1;
     this.health -= decrement;
+
+    if(this.packageHealth > 0) this.packageHealth -= decrement;
+
     if (this.health < 0) this.health = 0;            // clamp to zero
 
     // Check each threshold that hasn't fired yet
@@ -470,6 +480,33 @@ export class Car {
         if (flagIdx !== null) 
         {
           this.systems[flagIdx] = true;
+
+          switch(flagIdx)
+          {
+            case 0:
+              // Check engine
+              const currentMaxSpeed = this.params.maxSpeed;
+              this.updateParams({maxSpeed: currentMaxSpeed * 0.8});
+            break;
+
+            case 1:
+              // acceleration
+              const acceleration = this.params.acceleration;
+              this.updateParams({acceleration: acceleration / 3});
+            break;
+
+            case 2:
+              // deceleration
+              const deceleration = this.params.deceleration;
+              this.updateParams({deceleration: deceleration / 3});
+            break;
+
+            case 3:
+              const steering = this.params.maxSteering;
+              this.updateParams({maxSteering: steering / 3});
+              // steering
+            break;
+          }
 
           this.setGaugeCluster(flagIdx);
         }

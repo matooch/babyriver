@@ -6,7 +6,7 @@ let time = 0;
 let angleY = 0;
 export class Delivery
 {
-    constructor(pickupPos, dropOffPos, setPath, onComplete)
+    constructor(pickupPos, dropOffPos, setPath, onPackagePickup, onComplete)
     {
         this.pickup = this.spawnItem(pickupPos, "PackagePickup.glb");
         this.dropOff = this.spawnItem(dropOffPos, "Dropoff.glb");
@@ -22,6 +22,7 @@ export class Delivery
         this.setPath = setPath;
 
         this.setPath(this.getCurrentTarget().position);
+        this.onPackagePickup = onPackagePickup;
         this.onComplete = onComplete;
         this.elapsed = 0;
     }
@@ -31,13 +32,23 @@ export class Delivery
     spawnItem(position, path)
     {
         let group = new THREE.Group();
-        loader.load('/assets/models/' + path,
+        loader.load('assets/models/' + path,
             (gltf) => {
                 const model = gltf.scene;
                 const clone = model.clone(true);
+                const _miniClone = model.clone(true);
 
                 group.add(clone);
+                group.add(_miniClone);
                 clone.scale.set(10,10,10);
+                _miniClone.scale.set(30,30,30);
+
+                _miniClone.traverse(child => {
+                    if(child.isMesh)
+                    {
+                        child.layers.set(3);
+                    }
+                })
                 
                 },
                 undefined,
@@ -126,6 +137,7 @@ export class Delivery
         {
             scene.remove(this.pickup);
             scene.add(this.dropOff);
+            this.onPackagePickup();
         }
         else
         {

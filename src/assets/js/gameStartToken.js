@@ -25,13 +25,23 @@ export class StartGameTarget
     spawnGameStartGoal()
     {
         let group = new THREE.Group();
-        loader.load('/assets/models/start.glb',
+        loader.load('assets/models/start.glb',
             (gltf) => {
                 const model = gltf.scene;
                 const clone = model.clone(true);
+                const _miniClone = model.clone(true);
 
                 group.add(clone);
+                group.add(_miniClone);
                 clone.scale.set(10,10,10);
+                _miniClone.scale.set(30,30,30);
+
+                _miniClone.traverse(child => {
+                    if(child.isMesh)
+                    {
+                        child.layers.set(3);
+                    }
+                })
                 
                 },
                 undefined,

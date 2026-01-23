@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 
 const vehiclePath = [
-    "/assets/models/Pickup.glb",
-    "/assets/models/PassengerCar.glb"
+    "assets/models/Pickup.glb",
+    "assets/models/PassengerCar.glb"
 ];
 
 function getPath()

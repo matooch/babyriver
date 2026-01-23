@@ -158,42 +158,87 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 import { GRID_SIZE, CELL_SIZE } from "../..";
 
 const loader = new GLTFLoader();
+const textureLoader = new THREE.TextureLoader();
 
 const colors = {
     Orange: 0xC37858,
     Grey:   0xDDD9CE,
-    "Grey 2": 0xB5B2A9
+    "Grey 2": 0xB5B2A9,
+    Mat: 0xffffff
 };
 
 const materialCache = {};
 function getMaterial(name) {
-    if (!materialCache[name]) {
+
+    if (!materialCache[name])
+    {
         materialCache[name] = new THREE.MeshStandardMaterial({
             color: colors[name],
             metalness: 0.1,
             roughness: 0.5,
             flatShading: true
         });
+
+        if(name === "Mat")
+        {
+            materialCache[name] = new THREE.MeshStandardMaterial({
+                color: colors[name],
+                map: textureLoader.load("assets/images/MiniMapTex.png"),
+                flatShading: true
+            })
+        }
     }
     return materialCache[name];
 }
 
 const BUILDING_PATHS = [
-    "/assets/models/Block_01.glb",
-    "/assets/models/Block_02.glb",
-    "/assets/models/Block_03.glb",
-    "/assets/models/Block_04.glb",
-    "/assets/models/Block_05.glb",
-    "/assets/models/Block_06.glb"
+    "assets/models/Block_01.glb",
+    "assets/models/Block_02.glb",
+    "assets/models/Block_03.glb",
+    "assets/models/Block_04.glb",
+    "assets/models/Block_05.glb",
+    "assets/models/Block_06.glb"
 ];
 
 export async function LoadCity(scene) {
     const cityGroup = new THREE.Group();
     scene.add(cityGroup);
 
+    loader.load("assets/models/CityBoarder.glb",
+        (gltf) => {
+            const model = gltf.scene;
+            const clone = model.clone(true);
+            const miniClone = model.clone(true);
+            clone.traverse((child) => {
+                if(child.isMesh)
+                {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    child.material = getMaterial(child.material.name);
+                }
+            });
+
+            miniClone.traverse((child) => {
+                if(child.isMesh)
+                {
+                    child.material = getMaterial("Mat");
+                    child.layers.set(3);
+                }
+            });
+            miniClone.position.set(450,-10,450,);
+            miniClone.scale.set(100, 1, 100);
+            clone.position.set(450,0,450);
+            clone.scale.set(19.8,10,19.8);
+            cityGroup.add(clone);
+            cityGroup.add(miniClone);
+    });
+
     // Load city block (ground tile)
-    const cityBlock = await loadGLB("/assets/models/CityBlock.glb");
+    const cityBlock = await loadGLB("assets/models/CityBlock.glb");
     const cityBlockProto = buildPrototype(cityBlock);
+
+    const cityMini= await loadGLB("assets/models/minimap.glb");
+    const cityMiniProto = buildPrototype(cityMini);
 
     // Load building blocks
     const buildingProtos = await Promise.all(
@@ -209,7 +254,8 @@ export async function LoadCity(scene) {
     const matrix = new THREE.Matrix4();
 
     // --- Create instanced meshes for city block ---
-    const cityBlockMeshes = createInstancedMeshes(cityBlockProto, maxInstances, cityGroup, true);
+    const cityBlockMeshes = createInstancedMeshes(cityBlockProto, maxInstances, cityGroup);
+    const cityMiniMeshes = createInstancedMeshes(cityMiniProto, maxInstances, cityGroup, true);
 
     // --- Create instanced meshes for each building type ---
     const buildingMeshes = buildingProtos.map(proto =>
@@ -232,6 +278,11 @@ export async function LoadCity(scene) {
                 m.setMatrixAt(instanceIndex, matrix);
             });
 
+            // Place city block
+            cityMiniMeshes.forEach(m => {
+                m.setMatrixAt(instanceIndex, matrix);
+            });
+
             // Pick random building
             const type = Math.floor(Math.random() * buildingMeshes.length);
             buildingMeshes[type].forEach(m => {
@@ -243,7 +294,7 @@ export async function LoadCity(scene) {
     }
 
     // Finalize instance counts
-    [...cityBlockMeshes, ...buildingMeshes.flat()].forEach(m => {
+    [...cityBlockMeshes, ...cityMiniMeshes, ...buildingMeshes.flat()].forEach(m => {
         m.count = instanceIndex;
         m.instanceMatrix.needsUpdate = true;
         m.castShadow = true;
@@ -295,7 +346,7 @@ function createInstancedMeshes(proto, max, parent, isCity) {
         mesh.traverse(child => {
             if(child.isMesh)
             {
-                if(isCity) child.layers.set(1);
+                if(isCity) child.layers.set(3);
             }
 
         });

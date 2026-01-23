@@ -31,7 +31,7 @@ export const rendererMiniMap = new THREE.WebGLRenderer({ canvas: miniMap, antial
 export const camera = new THREE.PerspectiveCamera(30, WIDTH / HEIGHT, 0.1, 1000);
 export const cameraMiniMap = new THREE.PerspectiveCamera(60, HEIGHT / HEIGHT, 0.1, 1000);
 const textureLoader = new THREE.TextureLoader();
-const bg = textureLoader.load("/assets/images/skybox-2.jpg");
+const bg = textureLoader.load("assets/images/skybox-2.jpg");
 
 
 export function sceneInit()

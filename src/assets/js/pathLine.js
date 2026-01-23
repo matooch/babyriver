@@ -48,8 +48,8 @@ class PathLineManager {
         lineGeometry.setPositions(positions);
         
         const lineMaterial = new LineMaterial({
-            color: 0xC37858,
-            linewidth: 25,
+            color: 0xF5A04A,
+            linewidth: 30,
         });
         lineMaterial.resolution.set(600, 600);
         
@@ -64,19 +64,14 @@ class PathLineManager {
     createTrackedObject()
     {
         const group = new THREE.Group();
-        const bodyGeo = new THREE.BoxGeometry(2, 0.8, 4);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+        const bodyGeo = new THREE.BoxGeometry(2, 2, 4);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xD9D9D9});
         const body = new THREE.Mesh(bodyGeo, bodyMat);
         body.scale.set(3,3,3);
         body.rotation.set(Math.PI / 2, 0,0);
-        body.layers.set(3);
-        //group.add(body);
-        
-        const car = new Car();
-        car.getFullRotation().set(Math.PI / 2, 0,0);
-        group.add(car.getMesh());
-        group.layers.set(3);
-        //this.scene.add(group);
+        body.layers.set(1);
+        group.add(body);
+    
 
         return group;
     }

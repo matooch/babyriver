@@ -34,7 +34,7 @@ let pathfinder;
 let path; // Active AStar Path for Vehicle to goal
 let pathLineManager;
 
-let activeDelivery; // Delivery Class
+export let activeDelivery; // Delivery Class
 
 let car;
 const carKeys = {};
@@ -122,7 +122,7 @@ function init()
     pickupManager = new PickupManager(scene, grid, CELL_SIZE, OBS_SIZE, car, () => car.setPowerLevel(20));
 
     // setup rive cluster
-    gaugeCluster = new RiveElement("/assets/rive/grid_runner_gauge.riv", "riveCluster");
+    gaugeCluster = new RiveElement("assets/rive/grid_runner_gauge.riv", "riveCluster");
 
     // Setup Keyinputs
     // Handle keyboard input
@@ -221,15 +221,20 @@ function startGameLoop()
 // Call this to setup a new Delivery
 function setupPickupGoal()
 {
-    activeDelivery = new Delivery(findOpenSpot(), findOpenSpot(), setPath, onComplete);
+    activeDelivery = new Delivery(findOpenSpot(), findOpenSpot(), setPath, onPackagePickup, onComplete);
 }
 
 function onComplete(value)
 {
     gameState.score += value;
     activeDelivery = null;
+    car.packageHealth = 0;
 
     setupPickupGoal();
+}
+function onPackagePickup()
+{
+    car.packageHealth = 100;
 }
 
 

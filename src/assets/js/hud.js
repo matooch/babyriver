@@ -19,7 +19,8 @@ export function updateGaugeCluster(gameState, activeDelivery, car, path = null)
     const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     gaugeCluster.setString("timeRemaining", formattedTime);
     gaugeCluster.setNumber("vehicleStatus", car.health);
-    
+    gaugeCluster.setNumber("deliveryStatus", car.packageHealth);
+
     const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
     if(navText.current != null)
     {
