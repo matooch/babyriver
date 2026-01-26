@@ -20,6 +20,8 @@ export class Car {
       wheelbase: options.wheelbase || 8.0,
       maxPowerLevel : options.maxPowerLevel || 100
     };
+
+    this.paramsInit = this.params;
     
     // Car state
     this.speed = 0;
@@ -438,6 +440,8 @@ export class Car {
     this.health = 100;
     this.velocity = 0;
     this.triggered.clear();
+
+    this.updateParams({maxSpeed: this.paramsInit.maxSpeed, acceleration: this.paramsInit.acceleration, deceleration: this.paramsInit.deceleration, maxSteering: this.paramsInit.maxSteering});
 
     for(let i = 0; i < this.systems.length; i++)
     {

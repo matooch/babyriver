@@ -29,13 +29,16 @@
             Controls: W/↑ Accelerate | S/↓ Brake | A/← Turn Left | D/→ Turn Right
         </div>-->
     <div id="canvasView">
-        <canvas id="gameCanvas" width="1200" height="600"></canvas>
-        
-    </div>
+        <div class="canvas-wrapper">
+            <div id="control-instructions">Controls:<br>W: Accelerate<br>S: Brake<br>A: Turn Left<br>D: Turn Right<br><button class="btn restartButton">Reset</button></div>
+            <canvas id="gameCanvas" width="1200" height="600"></canvas>
+        </div>
+    
         <div class="gauge-cluster">
             <canvas id="riveCluster" width="1200" height="475"></canvas>
             <canvas id="miniMapCanvas" width="291" height="219"></canvas>
         </div>
+    </div>
 
     <div id="loadingScreen">
         <div id="progressBar"></div>
@@ -44,30 +47,30 @@
         <div class="center">
             <h1>Game Over</h1>
             <h2 id="finalScore">Final Score: </h2>
-            <button id="restartButton">Restart Game</button>
+            <button class="btn restartButton">Restart Game</button>
         </div>
     </div>
     <div id="control" class="controls">
         <!-- Left side: Steering (A/D) -->
         <div class="control-group steering-group">
             <button class="btn btn-left" id="btnA">
-                <span class="btn-key"></span>
+                <span class="btn-key"><</span>
                 <span class="btn-label">Turn L</span>
             </button>
             <button class="btn btn-right" id="btnD">
-                <span class="btn-key"></span>
+                <span class="btn-key">></span>
                 <span class="btn-label">Turn R</span>
             </button>
         </div>
         <!-- Right side: Pedals (W/S) -->
         <div class="control-group pedals-group">
-            <button class="btn btn-up" id="btnW">
-                <span class="btn-key">▲</span>
-                <span class="btn-label">Gas</span>
-            </button>
             <button class="btn btn-down" id="btnS">
                 <span class="btn-key">▼</span>
                 <span class="btn-label">Brake</span>
+            </button>
+            <button class="btn btn-up" id="btnW">
+                <span class="btn-key">▲</span>
+                <span class="btn-label">Gas</span>
             </button>
         </div>
     <script src="/src/index.jsx" type="module"></script>

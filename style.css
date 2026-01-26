@@ -14,22 +14,6 @@ body {
     min-height: 100vh;
 }
 
-h1 {
-    font-size: 2rem;
-    margin-bottom: 20px;
-}
-
-#gameCanvas {
-    
-    margin-bottom: 20px;
-    width: 100%;
-}
-#canvasView
-{
-    display: flex;
-    flex-direction: row;
-}
-
 /* ----- Loading screen ---------------------------------------------------- */
 #loadingScreen {
     position: fixed; inset: 0;
@@ -53,9 +37,9 @@ h1 {
     background: radial-gradient(61.57% 65.19% at 51.66% 51%, #333333 0%, #272727 100%) /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */;
     position: fixed; inset: 0;
     opacity: 0;
-    transition:  opacity 0.5s ease;
     backdrop-filter: blur(50px);
     width: 100%;
+    transition:  opacity 0.5s ease;
 }
 #gameOverScreen.visible
 {
@@ -74,14 +58,63 @@ h1 {
     transform: translateY(-50%);
 }
 
+#canvasView{
+    width:100%;
+    height:100vh;                /* full browser height */
+    display: flex;
+    flex-direction: column;
+}
+.canvas-wrapper{
+    width:100%;      /* takes whole row width */
+    height:100%;     /* takes whole row height */
+    position:relative;
+    overflow:hidden; /* keep canvas tidy if it overflows */
+}
+#gameCanvas{
+    width:100%;
+    height:100%;
+    object-fit:contain; 
+}
+#control-instructions {
+    position: absolute;     
+    background:#333333c3;    
+    margin-top: 10px; 
+    margin-left:10%;                 
+    z-index: 10; 
+    border-radius: 10px;
+    padding: 15px;
+    border: 2px solid #F5A04A;
+    color: #F5A04A;
+    backdrop-filter: blur(50px);
+
+    display: flex;
+    flex-direction: row;
+    gap: 15px;
+
+}
+
+.gauge-cluster{
+    width: 100%;
+    height: 800px;
+    position:relative;
+    max-width:1200px;
+    margin:auto;
+    /*
+    margin-left: auto;  
+    margin-right: auto;
+    */
+}
+/*
+
 .gauge-cluster {
-    position: relative;          /* establishes a positioning context */
+    position: relative;          
     max-width: 1200px;
-    width: 100%;               /* or whatever you need – could be 100% */
+    width: 100%;             
     margin-left: auto;  
     margin-right: auto;
 
 }
+*/
 #riveCluster
 {
     width: 100%;
@@ -99,69 +132,6 @@ h1 {
     width: 24.2%;
 }
 
-.gauge-cluster h2 {
-    text-align: center;
-    margin-bottom: 20px;
-    font-size: 1.5rem;
-}
-
-.gauge-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
-.gauge-item {
-    background: #374151;
-    border-radius: 8px;
-    padding: 16px;
-}
-
-.gauge-item.full {
-    grid-column: 1 / -1;
-}
-
-.gauge-label {
-    font-size: 0.875rem;
-    color: #9ca3af;
-    margin-bottom: 4px;
-}
-
-.gauge-value {
-    font-size: 2rem;
-    font-weight: bold;
-}
-
-.gauge-unit {
-    font-size: 0.75rem;
-    color: #9ca3af;
-}
-
-.power-bar {
-    width: 100%;
-    height: 8px;
-    background: #4b5563;
-    border-radius: 4px;
-    margin-top: 8px;
-    overflow: hidden;
-}
-
-.power-fill {
-    height: 100%;
-    background: #10b981;
-    transition: width 0.3s;
-}
-
-.controls {
-    margin-top: 16px;
-    text-align: center;
-    font-size: 0.875rem;
-    color: #9ca3af;
-}
-
-.score-value {
-    color: #fbbf24;
-}
 /*
 button
 {
@@ -206,7 +176,7 @@ button:hover
 
 .controls {
     position: fixed;
-    bottom: 60px;
+    bottom: 50px;
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -221,21 +191,23 @@ button:hover
 .steering-group {
     flex-direction: row;
     position: absolute;
-    left: 10%;
+    left: 20px;
     bottom: 10px;
 }
 
 .pedals-group {
-    flex-direction: column;
+    flex-direction: row;
     position: absolute;
-    right: 10%;
+    right: 20px;
     bottom: 10px;
 }
 
+/*#333333 0%, #272727 */
+
 .btn {
-    background: linear-gradient(145deg, #2a2a4e, #1f1f3a);
+    background: linear-gradient(0deg, #151515, #313131);
     border: 2px solid #BA6439;
-    border-radius: 15px;
+    border-radius: 10px;
     color: #BA6439;
     font-size: 18px;
     font-weight: bold;
@@ -252,9 +224,12 @@ button:hover
     flex-shrink: 0;
 }
 
+
 .btn:active {
-    background: linear-gradient(145deg, #1f1f3a, #2a2a4e);
+    background: linear-gradient(180deg, #151515, #313131);
     transform: scale(0.95);
+    border: 2px solid #F5A04A;
+    color: #F5A04A;
 }
 
 .btn-label {
@@ -267,47 +242,8 @@ button:hover
     font-size: 28px;
 }
 
-/* Steering buttons - smaller and side by side */
-.steering-group .btn {
-    width: 80px;
-    height: 80px;
-}
-
-/* Gas/Brake buttons - larger and stacked */
-.pedals-group .btn {
-    width: 80px;
-    height: 80px;
-}
-
-.btn-up {
-    background: linear-gradient(145deg, #2a4e2a, #1f3a1f);
-    border-color: #BA6439;
-    color: #BA6439;
-}
-
-.btn-up:active {
-    background: linear-gradient(145deg, #1f3a1f, #2a4e2a);
-    box-shadow: 0 2px 10px rgba(74, 222, 128, 0.5);
-}
-
-.btn-down {
-    background: linear-gradient(145deg, #4e2a2a, #3a1f1f);
-    border-color: #BA6439;
-    color: #BA6439;
-}
-
-.btn-down:active {
-    background: linear-gradient(145deg, #3a1f1f, #4e2a2a);
-}
-
 .status {
     margin-top: 10px;
     font-size: 14px;
     color: #aaa;
-}
-
-@media (min-width: 768px) {
-    .controls {
-        bottom: 60px;
-    }
 }

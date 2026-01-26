@@ -23,6 +23,7 @@ const ambientLight = new THREE.AmbientLight(0xFFE6C9, 1.5);
 export const light = new THREE.DirectionalLight(0xFFE6C9, 3);
 
 export const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
 
 //export const composer = new EffectComposer(renderer);
 

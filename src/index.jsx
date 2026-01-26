@@ -237,8 +237,27 @@ function onPackagePickup()
     car.packageHealth = 100;
 }
 
+const canvas = document.getElementById('gameCanvas');
+function resizeThree() {
+    // Canvas *display* size (what CSS gave us)
+    const width  = canvas.clientWidth;
+    const height = canvas.clientHeight;
 
+    // Tell Three.js to render at that pixel resolution
+    renderer.setSize(width, height, false);   // `false` → do NOT touch DOM
 
+    // Update camera aspect ratio
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+}
+
+// ------------------------------------------------------------
+// 3️⃣ Use ResizeObserver on the *wrapper* (the first grid row)
+const wrapper = document.querySelector('.canvas-wrapper');
+new ResizeObserver(() => resizeThree()).observe(wrapper);
+
+// Also update once at start
+resizeThree();
 
 
 // Game state
@@ -456,12 +475,15 @@ function disableLoadingScreen()
 
 const gameOverScreen = document.querySelector("#gameOverScreen");
 const finalScore = document.querySelector("#finalScore");
-const restartButton = document.querySelector("#restartButton");
+const restartButton = document.querySelectorAll(".restartButton");
 
-restartButton.addEventListener("click", () =>
+restartButton.forEach((button) => {
+    button.addEventListener("click", () =>
 {
     restartGame();
 });
+});
+
 
 function endGameLoop()
 {
@@ -478,7 +500,9 @@ function restartGame()
     npcManager.clearVehicles();
     startGameTarget.clear();
     collisionManager.clear();
+    pickupManager.clear();
     isGameOver = false;
     if(activeDelivery) activeDelivery.cleanUp();
     startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
 }
+
