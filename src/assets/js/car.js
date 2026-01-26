@@ -48,7 +48,7 @@ export class Car {
     this.colors = {
       White: 0xE8E8E8,
       Orange: 0xC37858,
-      Grey:   0xDDD9CE,
+      Red:   0xD42231,
       Grey2: 0xB5B2A9,
       Black: 0x2A1F2E,
       Blue: 0xB6BEDE

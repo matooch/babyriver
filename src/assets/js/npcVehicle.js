@@ -169,33 +169,46 @@ class NPCVehicleManager {
         this.vehicles = [];
     }
 
-    // Find a random drivable position in the grid
-    getRandomDrivablePosition() {
-        let attempts = 0;
-        const maxAttempts = 100;
+getRandomDrivablePosition(positionToCheck = null, minDistance = 5) {
+    const maxAttempts = 100;
+    let attempts = 0;
 
-        while (attempts < maxAttempts) {
-            const x = Math.floor(Math.random() * this.cellSize);
-            const z = Math.floor(Math.random() * this.cellSize);
+    // Helper: squared distance (avoids the Math.sqrt call)
+    const sqDist = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 
-            if (this.grid[x] && this.grid[x][z] && this.grid[x][z].placeable) {
-                return {
-                    x: this.grid[x][z].position.x,
-                    y: -0.3,
-                    z: this.grid[x][z].position.z
-                };
+    while (attempts < maxAttempts) {
+        // NOTE: `this.grid` is a 2‑D array.  
+        // The original code used `cellSize`, which is usually the *size* of a cell,
+        // not the number of cells.  To keep things simple we use the actual grid
+        // dimensions here; adjust if your data layout differs.
+        const x = Math.floor(Math.random() * this.grid.length);
+        const z = Math.floor(Math.random() * this.grid[0].length);
+
+        const cell = this.grid[x]?.[z];
+        if (cell && cell.placeable) {
+            // If a positionToCheck was supplied, enforce the distance rule.
+            if (
+                positionToCheck &&
+                sqDist(cell.position, positionToCheck) < minDistance ** 2
+            ) {
+                attempts++;
+                continue;   // Too close – try another random cell.
             }
-            attempts++;
-        }
 
-        // Fallback to origin if can't find drivable position
-        return { x: 0, y: 0, z: 0 };
+            // Found a suitable drivable spot.
+            return { x: cell.position.x, y: -0.5, z: cell.position.z };
+        }
+        attempts++;
     }
+
+    // Fallback: could not find any suitable position after many tries
+    return { x: 0, y: 0, z: 0 };
+}
 
     // Spawn a single NPC vehicle with a random destination
     spawnVehicle(speed = 2) {
         const startPos = this.getRandomDrivablePosition();
-        const targetPos = this.getRandomDrivablePosition();
+        const targetPos = this.getRandomDrivablePosition(startPos, 25);
 
         // Calculate initial direction (random)
         const angle = Math.random() * Math.PI * 2;

@@ -25,6 +25,23 @@ export class Delivery
         this.onPackagePickup = onPackagePickup;
         this.onComplete = onComplete;
         this.elapsed = 0;
+
+        this.colors = {
+            Blue: 0x0080FF,
+            Orange: 0xEB8807,
+            Red:   0xD42231
+        };
+        this.materialCache = {};
+    }
+
+    getMaterial(name) {
+        if (!this.materialCache[name]) {
+            this.materialCache[name] = new THREE.MeshBasicMaterial({
+                color: this.colors[name],
+                flatShading: true
+            });
+        }
+        return this.materialCache[name];
     }
 
     
@@ -42,11 +59,19 @@ export class Delivery
                 group.add(_miniClone);
                 clone.scale.set(10,10,10);
                 _miniClone.scale.set(30,30,30);
+                
+                clone.traverse(child => {
+                    if(child.isMesh)
+                    {
+                        child.material = this.getMaterial(child.material.name);
+                    }
+                })
 
                 _miniClone.traverse(child => {
                     if(child.isMesh)
                     {
                         child.layers.set(3);
+                        child.material = this.getMaterial(child.material.name);
                     }
                 })
                 

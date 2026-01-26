@@ -225,6 +225,18 @@ function setupPickupGoal()
 {
     activeDelivery = new Delivery(findOpenSpot(), findOpenSpot(), setPath, onPackagePickup, onComplete);
     gameState.objective = "Go to package for pickup.";
+
+    if(gameState.score > 0 && (gameState.score / 100) % 3 === 0)
+    {
+        // increase the difficulty
+        gameState.difficulty++;
+        npcManager.clearVehicles();
+        collisionManager.clear();
+        npcManager.spawnVehicles(20 + (10 * gameState.difficulty), 20 + (5 * gameState.difficulty));
+        npcManager.vehicles.forEach((vehicle, index) => {
+            collisionManager.addVehicle(`npc_${index}`, vehicle, 5);
+        });
+    }
 }
 
 function onComplete(value)
@@ -267,6 +279,7 @@ resizeThree();
 
 // Game state
 const gameState = {
+    difficulty: 0,
     score: 0,
     objective: "Drive to starting pad to begin",
     causeOfEnd: "You ran out of battery"
@@ -315,11 +328,15 @@ function gameLoop() {
 
     // Power
     car.powerLevel = Math.max(0, car.powerLevel - Math.abs(car.getVelocity()) * 1 * deltaTime);
-    if(!isGameOver && car.powerLevel <= 0)
+    if(!isGameOver && (car.powerLevel <= 0 || car.health <= 0))
     {
         if(car.powerLevel <= 0)
         {
             gameState.causeOfEnd = "You ran out of battery.";
+        }
+        else if(car.health <= 0)
+        {
+            gameState.causeOfEnd = "You car fell apart.";
         }
         // else if for other game ends
         // setTimeout end game loop
