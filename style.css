@@ -5,7 +5,7 @@
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: "Jost", sans-serif;
     background: radial-gradient(61.57% 65.19% at 51.66% 51%, #333333 0%, #272727 100%) /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */;
     color: white;
     display: flex;
@@ -32,18 +32,51 @@ body {
 /* Hide the overlay when we add `hidden` class (via JS) */
 #loadingScreen.hidden { opacity:0; pointer-events:none; }
 
+.overlay
+{
+    background: radial-gradient(61.57% 65.19% at 51.66% 51%, #33333386 0%, #272727de 100%) /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */;
+    position: fixed; inset: 0;
+    opacity: 1;
+    backdrop-filter: blur(10px);
+    width: 100%;
+    height:100vh;   
+    color: #F5A04A;
+    z-index: 20;
+    transition:  opacity 0.5s ease;
+}
+
+#introPanel.hidden
+{
+    opacity: 0;
+    z-index: -10;
+}
+#introPanel img{
+    width: 80%;
+}
+#introPanel h2
+{
+    font-size: 25px;
+}
+
+#introPanel p
+{
+    width: 50%;
+    min-width: 300px;
+    text-justify: left;
+    color: #FFFFFF;
+    max-width: 650px;
+}
+
 #gameOverScreen
 {
-    background: radial-gradient(61.57% 65.19% at 51.66% 51%, #333333 0%, #272727 100%) /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */;
-    position: fixed; inset: 0;
     opacity: 0;
-    backdrop-filter: blur(50px);
-    width: 100%;
-    transition:  opacity 0.5s ease;
+    z-index: 0;
+    
 }
 #gameOverScreen.visible
 {
-    opacity: 0.8;
+    opacity: 1;
+    z-index: 10;
 }
 
 .center
@@ -51,11 +84,28 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap:30px;
     position: relative;
     margin: auto;
     max-width: 1200px;
     top: 50%;
     transform: translateY(-50%);
+    height: 500px;
+}
+
+.center h1
+{
+    font-size: 40px;
+}
+.center h2
+{
+    font-size: 30px;
+}
+.center .btn
+{
+    width: 150px;
+    height: 80px;
+    color: #F5A04A;
 }
 
 #canvasView{
@@ -70,27 +120,57 @@ body {
     position:relative;
     overflow:hidden; /* keep canvas tidy if it overflows */
 }
+
+.canvas-wrapper .btn
+{
+    width: 50px;
+    height: 50px;
+    font-size: 15px;
+    border: 1px solid #F5A04A;
+    color: #F5A04A;
+}
+
 #gameCanvas{
     width:100%;
     height:100%;
     object-fit:contain; 
 }
-#control-instructions {
-    position: absolute;     
-    background:#333333c3;    
+#control-instructions
+{  
     margin-top: 10px; 
-    margin-left:10%;                 
-    z-index: 10; 
+    margin-left:10%;   
+    align-items: flex-end;
+}
+#objective
+{
+    margin-top: 10px;
+    left:50%;
+    transform: translateX(-50%);
+    flex-direction: column;
+    gap: 5px;
+    align-items: center;
+}
+.panel {
+    position: absolute;     
+    background: radial-gradient(61.57% 65.19% at 51.66% 51%, #333333 0%, #202020 100%) /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */;                 
+    z-index: 2; 
     border-radius: 10px;
     padding: 15px;
-    border: 2px solid #F5A04A;
+
     color: #F5A04A;
-    backdrop-filter: blur(50px);
 
     display: flex;
     flex-direction: row;
+    
     gap: 15px;
 
+}
+
+#riveScore
+{
+    position: absolute;
+    margin-top:10px;
+    right:10%;
 }
 
 .gauge-cluster{
@@ -131,29 +211,6 @@ body {
     border-radius: 10px;
     width: 24.2%;
 }
-
-/*
-button
-{
-    text-decoration: none;
-    color:#BA6439;
-    font-family: sans-serif;
-    font-weight: 300;
-    font-size: 15px;
-    line-height: 18px;
-    cursor: pointer;
-    margin:0;
-    transform: scale(1.0);
-    transform-origin: center, center;
-    transition: color .2s ease, transform .2s ease;
-}
-
-button:hover
-{
-    color:#9ca3af;
-    transform: scale(1.1);
-}
-    */
 
 .button
 {
@@ -206,9 +263,9 @@ button:hover
 
 .btn {
     background: linear-gradient(0deg, #151515, #313131);
-    border: 2px solid #BA6439;
+    border: 2px solid #F5A04A;;
     border-radius: 10px;
-    color: #BA6439;
+    color: #F5A04A;
     font-size: 18px;
     font-weight: bold;
     cursor: pointer;

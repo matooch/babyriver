@@ -18,7 +18,7 @@ export class Car {
       maxSteering: options.maxSteering || 0.4,
       steeringSpeed: options.steeringSpeed || 1.0,
       wheelbase: options.wheelbase || 8.0,
-      maxPowerLevel : options.maxPowerLevel || 100
+      maxPowerLevel : options.maxPowerLevel || 2
     };
 
     this.paramsInit = this.params;
@@ -27,6 +27,7 @@ export class Car {
     this.speed = 0;
     this.velocity = 0;
     this.steering = 0;
+    this.distance = 0;
     this.rateOfChange = 1;
     this.powerLevel = this.params.maxPowerLevel;
     this.canMove = true;
@@ -325,6 +326,8 @@ export class Car {
       
       // No collision - move normally
       this.group.position.addScaledVector(forward, moveStep);
+
+      this.distance += this.velocity * this.params.maxSpeed * 1 * dt;
       
       // Rotate wheels based on speed
       const wheelRotation = this.velocity * dt * 60 * 2;

@@ -1,12 +1,14 @@
-import { gaugeCluster } from "../..";
+import { gaugeCluster, scoreCounter } from "../..";
 import { BlockDirections } from "./blockDirections";
 
 const blockNav = new BlockDirections(10);
+const objectivePanelText = document.getElementById("objectiveText");
 // UI update
 export function updateGaugeCluster(gameState, activeDelivery, car, path = null) 
 {
     updateSpeedo(Math.abs(car.getVelocity() * car.getMaxSpeed() * 50).toFixed(0))
     gaugeCluster.setNumber("batteryPercentage", car.getPowerLevel().toFixed(0));
+    gaugeCluster.setNumber("odemeter", car.distance.toFixed(0));
 
     const timeRemaining = activeDelivery 
         ? Math.max(0, activeDelivery.timeLimit - (Date.now() - activeDelivery.startTime) / 1000)
@@ -20,6 +22,8 @@ export function updateGaugeCluster(gameState, activeDelivery, car, path = null)
     gaugeCluster.setString("timeRemaining", formattedTime);
     gaugeCluster.setNumber("vehicleStatus", car.health);
     gaugeCluster.setNumber("deliveryStatus", car.packageHealth);
+
+    objectivePanelText.textContent = gameState.objective;
 
     const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
     if(navText.current != null)

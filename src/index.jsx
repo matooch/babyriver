@@ -53,6 +53,7 @@ const loadingScreen = document.getElementById('loadingScreen');
 const progressBar   = document.getElementById('progressBar');
 
 export let gaugeCluster;
+export let scoreCounter;
 
 let progressValue = 0;
 let progressMax = 1;
@@ -123,6 +124,7 @@ function init()
 
     // setup rive cluster
     gaugeCluster = new RiveElement("assets/rive/grid_runner_gauge.riv", "riveCluster");
+    scoreCounter = new RiveElement("assets/rive/grid_runner_score.riv", "riveScore");
 
     // Setup Keyinputs
     // Handle keyboard input
@@ -222,11 +224,13 @@ function startGameLoop()
 function setupPickupGoal()
 {
     activeDelivery = new Delivery(findOpenSpot(), findOpenSpot(), setPath, onPackagePickup, onComplete);
+    gameState.objective = "Go to package for pickup.";
 }
 
 function onComplete(value)
 {
     gameState.score += value;
+    scoreCounter.setNumber("points", gameState.score);
     activeDelivery = null;
     car.packageHealth = 0;
 
@@ -235,6 +239,7 @@ function onComplete(value)
 function onPackagePickup()
 {
     car.packageHealth = 100;
+    gameState.objective = "Deliver package to dropoff.";
 }
 
 const canvas = document.getElementById('gameCanvas');
@@ -262,8 +267,24 @@ resizeThree();
 
 // Game state
 const gameState = {
-    score: 0
+    score: 0,
+    objective: "Drive to starting pad to begin",
+    causeOfEnd: "You ran out of battery"
 };
+
+const startGameButton = document.querySelector("#start-game");
+const introScreen = document.querySelector("#introPanel");
+startGameButton.addEventListener("click", () => {
+    exitIntroScreen();
+});
+
+let isGamePlay = false;
+function exitIntroScreen()
+{
+    isGamePlay = true;
+    introScreen.classList.add("hidden");
+
+}
 
 // Game loop
 let lastTime = Date.now();
@@ -296,12 +317,21 @@ function gameLoop() {
     car.powerLevel = Math.max(0, car.powerLevel - Math.abs(car.getVelocity()) * 1 * deltaTime);
     if(!isGameOver && car.powerLevel <= 0)
     {
+        if(car.powerLevel <= 0)
+        {
+            gameState.causeOfEnd = "You ran out of battery.";
+        }
+        // else if for other game ends
         // setTimeout end game loop
         // give a momeent of potential 0 before player dies
         setTimeout(endGameLoop(), 2000);
     }
 
-    car.update(deltaTime);
+    if(isGamePlay)
+    {
+        car.update(deltaTime);
+
+    }
 
     npcManager.update(deltaTime);
 
@@ -393,8 +423,6 @@ function gameLoop() {
     rendererMiniMap.render(scene, cameraMiniMap);
     updateGaugeCluster(gameState, activeDelivery, car, path);
 
-    
-
     requestAnimationFrame(gameLoop);
 }
 init();
@@ -476,6 +504,7 @@ function disableLoadingScreen()
 const gameOverScreen = document.querySelector("#gameOverScreen");
 const finalScore = document.querySelector("#finalScore");
 const restartButton = document.querySelectorAll(".restartButton");
+const endGameCause = document.querySelector("#endGameCause");
 
 restartButton.forEach((button) => {
     button.addEventListener("click", () =>
@@ -489,6 +518,7 @@ function endGameLoop()
 {
     gameOverScreen.classList.add("visible");
     finalScore.textContent = "Final Score: " + gameState.score;
+    endGameCause.textContent = gameState.causeOfEnd;
     isGameOver = true;
 }
 
@@ -501,6 +531,9 @@ function restartGame()
     startGameTarget.clear();
     collisionManager.clear();
     pickupManager.clear();
+    gameState.score = 0;
+    scoreCounter.setNumber("points", gameState.score);
+    gameState.objective = "Drive to starting pad to begin";
     isGameOver = false;
     if(activeDelivery) activeDelivery.cleanUp();
     startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);

@@ -20,17 +20,31 @@
     <meta name="msapplication-TileColor" content="#ffffff">
     <meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
     <meta name="theme-color" content="#ffffff">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <title>Grid Runner</title>
     <!--<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>-->
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="overlay" id="introPanel">
+        <div class="center">
+            <img src="assets/images/TitleText.png" >
+            <h2>Package Delivery Prototype</h2>
+            <p>Pick up and deliver packages before your truck runs out of power. Collect batteries to recharge and plan your route efficiently across the city grid in this energy-aware navigation prototype.</p>
+            <p>Built in a three-week sprint using Three.js for the map and vehicle movement and Rive for the interactive gauge cluster and UI.</p>
+            <button id="start-game" class="btn">Start Grid Runner</button>
+        </div>
+    </div>
     <!--<div class="controls">
             Controls: W/↑ Accelerate | S/↓ Brake | A/← Turn Left | D/→ Turn Right
         </div>-->
     <div id="canvasView">
         <div class="canvas-wrapper">
-            <div id="control-instructions">Controls:<br>W: Accelerate<br>S: Brake<br>A: Turn Left<br>D: Turn Right<br><button class="btn restartButton">Reset</button></div>
+            <div class="panel" id="control-instructions">W: Accelerate<br>S: Brake<br>A: Turn Left<br>D: Turn Right<br><button class="btn restartButton">Reset</button></div>
+            <div class="panel" id="objective"><h3>Current Objective:</h3><p id="objectiveText">Get to the chopper</p></div>
+            <canvas id="riveScore" width="250" height="74"></canvas>
             <canvas id="gameCanvas" width="1200" height="600"></canvas>
         </div>
     
@@ -43,11 +57,12 @@
     <div id="loadingScreen">
         <div id="progressBar"></div>
     </div>
-    <div id="gameOverScreen">
+    <div class="overlay" id="gameOverScreen">
         <div class="center">
             <h1>Game Over</h1>
             <h2 id="finalScore">Final Score: </h2>
-            <button class="btn restartButton">Restart Game</button>
+            <h3 id="endGameCause">You ran out of battery</h3>
+            <button class="btn restartButton">Play Again</button>
         </div>
     </div>
     <div id="control" class="controls">
