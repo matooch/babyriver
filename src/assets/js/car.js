@@ -18,7 +18,7 @@ export class Car {
       maxSteering: options.maxSteering || 0.4,
       steeringSpeed: options.steeringSpeed || 1.0,
       wheelbase: options.wheelbase || 8.0,
-      maxPowerLevel : options.maxPowerLevel || 2
+      maxPowerLevel : options.maxPowerLevel || 100
     };
 
     this.paramsInit = this.params;
