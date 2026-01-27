@@ -37,9 +37,9 @@ const bg = textureLoader.load("assets/images/skybox-2.jpg");
 
 export function sceneInit()
 {
-    renderer.shadowMap.enabled = !isTouchDevice;
+    renderer.shadowMap.enabled = !isTouchDevice();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.physicallyCorrectLights = !isTouchDevice;
+    renderer.physicallyCorrectLights = !isTouchDevice();
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.outputEncoding = THREE.sRGBEncoding;
     scene.background = new THREE.Color(0xC37858);
@@ -54,7 +54,7 @@ export function sceneInit()
 
     light.position.set(500, 100, 500);
     light.target.position.set(400,0,400);
-    light.castShadow = !isTouchDevice;
+    light.castShadow = !isTouchDevice();
     light.shadow.bias = -0.001;
     light.shadow.mapSize.width = 2048;
     light.shadow.mapSize.height = 2048;

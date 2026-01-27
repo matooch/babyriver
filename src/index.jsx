@@ -19,7 +19,21 @@ import { RiveElement } from "./assets/js/riveElement";
 import { StartGameTarget } from "./assets/js/gameStartToken";
 import { PickupManager } from "./assets/js/pickup";
 
-export let isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+//export let isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+
+export const isTouchDevice = () => {
+  // Check if the new API is supported
+  if (navigator.userAgentData) {
+    return navigator.userAgentData.mobile;
+  }
+  
+  // Fallback for Safari/Firefox (see Solution 3)
+  return /Mobi|Android/i.test(navigator.userAgent);
+};
+
+if (isTouchDevice()) {
+  console.log("Mobile device detected via Client Hints");
+}
 
 export const GRID_SIZE = 10;
 export const CELL_SIZE = GRID_SIZE * 10;
@@ -190,7 +204,7 @@ function init()
         updateCarInput();
     });
 
-    document.getElementById("control").style.display = isTouchDevice ? "grid" : "none";
+    document.getElementById("control").style.display = isTouchDevice() ? "grid" : "none";
 
     //setupPickupGoal();
     startGameTarget = new StartGameTarget(car, scene, startGameLoop, setPath);
