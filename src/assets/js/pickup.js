@@ -1,221 +1,104 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { SimpleCollisionDetector } from './collisionManager';
+import * as T from 'three'
+import { roads, distance } from './roads.js'
 
-const loader = new GLTFLoader();
-let angleY = 0;
-let time = 0;
-export class Pickup
-{
-    constructor(scene, position, car, callback, manager)
-    {
-        this.item = this.spawnPickup(position);
-        this.targets = [this.item];
-        //this.type = type;
-        this.scene = scene;
-        this.car = car;
-        this.callback = callback;
-        this.manager = manager;
-
-        this.checkForCollision = true;
-        this.elapsed = 0;
-
-
-        this.colors = {
-        Blue: 0x0080FF,
-        Orange: 0xEB8807,
-        Red:   0xD42231
-        };
-        this.materialCache = {};
-
-        setTimeout(this.remove, 15000); 
-
-    }
-
-    getMaterial(name) {
-    if (!this.materialCache[name]) {
-        this.materialCache[name] = new THREE.MeshBasicMaterial({
-            color: this.colors[name],
-            flatShading: true
-        });
-    }
-    return this.materialCache[name];
-    }
-
-    spawnPickup(position)
-    {
-        const group = new THREE.Group();
-        loader.load('assets/models/BatteryPickup.glb',
-        (gltf) => {
-            const model = gltf.scene;
-            const clone = model.clone(true);
-            const _miniClone = model.clone(true);
-
-            group.add(clone);
-            group.add(_miniClone);
-            clone.scale.set(10,10,10);
-            _miniClone.scale.set(30,30,30);
-
-            
-            clone.traverse(child => {
-                if(child.isMesh)
-                {
-                    child.material = this.getMaterial(child.material.name);
-                }
-            })
-
-            _miniClone.traverse(child => {
-                if(child.isMesh)
-                {
-                    child.material = this.getMaterial(child.material.name);
-                    child.layers.set(3);
-                }
-            })
-            
-            },
-            undefined,
-            (error) => 
-            {
-                console.error(error);
-            }
-        );
-        group.position.set(position.x, position.y, position.z);
-        group.layers.set(1);
-        return group;
-    }
-
-    update()
-    {
-        const currentTime = Date.now();
-        const deltaTime = (currentTime - time) / 1000;
-        time = currentTime;
-        this.collision = SimpleCollisionDetector.checkPlayerCollision(
-            this.car.getPosition(),
-            1.5, // player radius
-            this.targets,
-            5  // npc radius
-        );
-        if(this.collision)
-        {
-            this.onTrigger();
-        }
-
-        const angularSpeed = Math.PI / 4;          // 45° per second
-
-        // increase the angle by how much it should rotate this frame
-        angleY += deltaTime * angularSpeed;
-
-        // apply to the mesh
-
-        if(this.item)
-        {
-            this.item.rotation.set(0, angleY, 0);
-            const amplitude = 1.5;          // how high/low the object moves (units)
-            const frequency = 0.2;          // cycles per second
-
-            // y(t) = base + amplitude * sin(2π * frequency * t)
-            this.item.position.y =
-                amplitude * Math.sin(
-                    2 * Math.PI * frequency * this.elapsed
-                );
-        } 
-    }
-    
-
-    onTrigger()
-    {
-        if(!this.checkForCollision) return;
-        this.callback();
-        this.scene.remove(this.item);
-        this.checkForCollision = false;
-        this.manager.remove(this);
-    }
-
-    clear()
-    {
-        if(this.item)
-        {
-            this.scene.remove(this.item);
-        }
-    }
-
-    remove = () =>
-    {
-        this.scene.remove(this.item);
-        this.checkForCollision = false;
-        this.manager.remove(this);
-    }
+const cube = new T.BoxGeometry()
+export function box(group, color, x, y, z, w, h, d) {
+  const mesh = new T.Mesh(cube, new T.MeshStandardMaterial({ color, flatShading: true }))
+  mesh.position.set(x, y, z)
+  mesh.scale.set(w, h, d)
+  mesh.castShadow = true
+  group.add(mesh)
+  return mesh
+}
+export function ring(group, color, radius) {
+  const mesh = new T.Mesh(
+    new T.RingGeometry(radius - 1.1, radius, 48),
+    new T.MeshBasicMaterial({ color, side: T.DoubleSide })
+  )
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = 0.16
+  group.add(mesh)
+  return mesh
 }
 
-export class PickupManager
-{
-    constructor(scene, grid, cellSize, obsSize, car, callback)
-    {
-        this.car = car;
-        this.scene = scene;
-        this.callback = callback;
-        this.pickups = [];
+export function crate(scene) {
+  const g = new T.Group()
+  box(g, 0xd66a2c, 0, 3, 0, 6, 6, 6)
+  for (const y of [1, 5]) box(g, 0xffdba0, 0, y, 0, 6.2, 0.7, 6.2)
+  box(g, 0x542f34, 0, 3, 0, 6.3, 1, 6.3)
+  scene.add(g)
+  return g
+}
 
-        this.grid = grid;
-        this.cellSize = cellSize;
-        this.obsSize = obsSize;
-
+export class Supplies {
+  constructor(scene) {
+    this.items = roads.map((r, i) => {
+      const repair = i % 2 === 0
+      const color = repair ? 0x2def9a : 0x50cfff
+      const group = new T.Group(),
+        icon = new T.Group()
+      group.position.copy(r.points[Math.floor(r.points.length * 0.5)])
+      ring(group, color, 8)
+      box(icon, color, 0, 0, 0, 6, 6, 2)
+      if (repair) {
+        box(icon, 0xffffff, 0, 0, 0, 4.6, 1.4, 2.2)
+        box(icon, 0xffffff, 0, 0, 0, 1.4, 4.6, 2.2)
+      } else {
+        box(icon, 0x263953, 0, 0, 0, 3.8, 4, 2.2)
+        box(icon, color, 0, 0, 0, 2.5, 2.8, 2.4)
+        box(icon, 0xffffff, 0, 3, 0, 2, 1, 1.4)
+      }
+      group.add(icon)
+      scene.add(group)
+      return { group, icon, repair, road: r, time: 0 }
+    })
+    this.crates = roads
+      .filter((_, i) => i % 3 === 0)
+      .map((r) => {
+        const g = crate(scene)
+        const i = Math.floor(r.points.length * 0.7)
+        const p = r.points[i],
+          dir = r.points[i + 1].clone().sub(p).normalize()
+        g.position.set(p.x + dir.z * (r.width - 5), 0, p.z - dir.x * (r.width - 5))
+        return { group: g, time: 0 }
+      })
+  }
+  reset() {
+    for (const item of [...this.items, ...this.crates]) {
+      item.time = 0
+      item.group.visible = true
     }
-
-    loop = () => {
-        if (this.pickups.length < 3) this.spawnPickup();   // <-- can be async
-        setTimeout(this.loop, 5000);                       // schedule next tick
+  }
+  update(dt, truck, hit) {
+    const pos = truck.getPosition()
+    for (const item of [...this.items, ...this.crates]) {
+      const { group, icon, repair } = item
+      if (item.time > 0) {
+        item.time -= dt
+        group.visible = item.time <= 0
+        continue
+      }
+      if (icon) {
+        icon.rotation.y += dt * 1.6
+        icon.position.y = 5 + Math.sin(icon.rotation.y * 2)
+        if (distance(pos, group.position) > 12) continue
+        if (repair ? truck.health >= 100 : truck.powerLevel > 98) continue
+        const before = repair ? truck.health : truck.powerLevel
+        if (repair) truck.repair(40)
+        else truck.setPowerLevel(32)
+        hit(
+          group.position,
+          (repair ? 'Repaired  +' : 'Battery  +') +
+            Math.round((repair ? truck.health : truck.powerLevel) - before),
+          0
+        )
+      } else {
+        if (distance(pos, group.position) > 7 || Math.abs(truck.velocity) < 0.18) continue
+        truck.velocity *= 0.84
+        hit(group.position, 'Salvage  +15', 15)
+      }
+      item.time = icon ? 32 : 55
+      group.visible = false
     }
-    
-
-    update()
-    {
-        this.pickups.forEach(pickup => {
-            pickup.update();
-        });
-    }
-
-    spawnPickup()
-    {
-        // Call this in the game loop to spawn pickup
-        //
-        const position = this.getRandomDrivablePosition();
-        const pickup = new Pickup(this.scene, position, this.car, this.callback, this);
-        this.pickups.push(pickup);
-        this.scene.add(pickup.item);
-
-    }
-    remove(pickup) {
-        const i = this.pickups.findIndex(p => p === pickup);
-        if (i !== -1) this.pickups.splice(i, 1);
-    }
-
-    getRandomDrivablePosition() {
-        let attempts = 0;
-        const maxAttempts = 100;
-
-        while (attempts < maxAttempts) {
-            const x = Math.floor(Math.random() * this.cellSize);
-            const z = Math.floor(Math.random() * this.cellSize);
-
-            if (this.grid[x] && this.grid[x][z] && this.grid[x][z].placeable) {
-                return {
-                    x: this.grid[x][z].position.x,
-                    y: 2,
-                    z: this.grid[x][z].position.z
-                };
-            }
-            attempts++;
-        }
-
-        // Fallback to origin if can't find drivable position
-        return { x: 0, y: 0, z: 0 };
-    }
-
-    clear()
-    {
-        this.pickups.forEach(pickup => {
-            pickup.clear();
-        });
-    }
+  }
 }

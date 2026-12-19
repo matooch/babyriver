@@ -16,38 +16,35 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
-    <link rel="manifest" href="/manifest.json">
+
     <meta name="msapplication-TileColor" content="#ffffff">
-    <meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
+
     <meta name="theme-color" content="#ffffff">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <title>Grid Runner</title>
-    <!--<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>-->
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="overlay" id="introPanel">
         <div class="center">
             <img src="assets/images/TitleText.png" >
-            <h2>Package Delivery Prototype</h2>
-            <p>Pick up and deliver packages before your truck runs out of power. Collect batteries to recharge and plan your route efficiently across the city grid in this energy-aware navigation prototype.</p>
-            <p>Built in a three-week sprint using Three.js for the map and vehicle movement and Rive for the interactive gauge cluster and UI.</p>
-            <button id="start-game" class="btn">Start Grid Runner</button>
+            <h2>RIVER SHIFT</h2>
+            <p>Follow the gold trail across three bridges. Deliver cargo, scan junctions and smash striped crates for salvage. Chain successful jobs for bonus pay.</p>
+            <p>Steer clear of traffic or hit hard enough to disable a car. Tap your green repair or blue battery meter to take a service detour.</p>
+            <button id="start-game" class="btn">Start shift</button>
         </div>
     </div>
-    <!--<div class="controls">
-            Controls: W/↑ Accelerate | S/↓ Brake | A/← Turn Left | D/→ Turn Right
-        </div>-->
     <div id="canvasView">
         <div class="canvas-wrapper">
-            <div class="panel" id="control-instructions">W: Accelerate<br>S: Brake<br>A: Turn Left<br>D: Turn Right<br><button class="btn restartButton">Reset</button></div>
-            <div class="panel" id="objective"><h3>Current Objective:</h3><p id="objectiveText">Get to the chopper</p></div>
-            <canvas id="riveScore" width="250" height="74"></canvas>
+            <div class="panel" id="control-instructions">WASD / Arrows<button class="btn restartButton">Reset</button></div>
+            <div class="panel" id="objective"><h3 id="job"></h3><p id="objectiveText"></p><small id="details"></small></div>
+            <div id="meters"><strong id="score"></strong><button id="repair" aria-label="Route to repair kit"></button><button id="charge" aria-label="Route to battery"></button></div>
+            <output id="toast"></output>
             <canvas id="gameCanvas" width="1200" height="600"></canvas>
         </div>
-    
+
         <div class="gauge-cluster">
             <canvas id="riveCluster" width="1200" height="475"></canvas>
             <canvas id="miniMapCanvas" width="291" height="219"></canvas>
@@ -69,7 +66,7 @@
         <!-- Left side: Steering (A/D) -->
         <div class="control-group steering-group">
             <button class="btn btn-left" id="btnA">
-                <span class="btn-key"><</span>
+                <span class="btn-key">&lt;</span>
                 <span class="btn-label">Turn L</span>
             </button>
             <button class="btn btn-right" id="btnD">

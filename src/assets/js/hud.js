@@ -1,88 +1,111 @@
-import { gaugeCluster, scoreCounter } from "../..";
-import { BlockDirections } from "./blockDirections";
+import { roads, sites } from './roads.js'
 
-const blockNav = new BlockDirections(10);
-const objectivePanelText = document.getElementById("objectiveText");
-// UI update
-export function updateGaugeCluster(gameState, activeDelivery, car, path = null) 
-{
-    updateSpeedo(Math.abs(car.getVelocity() * car.getMaxSpeed() * 50).toFixed(0))
-    gaugeCluster.setNumber("batteryPercentage", car.getPowerLevel().toFixed(0));
-    gaugeCluster.setNumber("odemeter", car.distance.toFixed(0));
-
-    const timeRemaining = activeDelivery 
-        ? Math.max(0, activeDelivery.timeLimit - (Date.now() - activeDelivery.startTime) / 1000)
-        : 0;
-    // Convert that number of seconds to minutes & seconds
-    const minutes   = Math.floor(timeRemaining / 60);
-    const seconds   = Math.floor(timeRemaining % 60);
-
-    // Pad each part with a leading zero if needed, then join them
-    const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    gaugeCluster.setString("timeRemaining", formattedTime);
-    gaugeCluster.setNumber("vehicleStatus", car.health);
-    gaugeCluster.setNumber("deliveryStatus", car.packageHealth);
-
-    objectivePanelText.textContent = gameState.objective;
-
-    const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
-    if(navText.current != null)
-    {
-        gaugeCluster.setString("directions", navText.current);
-    
-        let directionArrow = 0;
-        switch(navText.direction)
-        {
-            case "straight":
-                directionArrow = 1;
-            break;
-            case "left":
-                directionArrow = 3;
-            break;
-            case "right":
-                directionArrow = 2;
-            break;
-            default:
-                directionArrow = 0;
-            break;
-        }
-    
-        gaugeCluster.setNumber("directionArrow", directionArrow);
-    
-        
-
-    }
-    /*
-    document.getElementById('speed').textContent = Math.abs(car.getVelocity() * 100).toFixed(1);
-    document.getElementById('power').textContent = car.getPowerLevel().toFixed(0) + '%';
-    document.getElementById('powerBar').style.width = car.getPowerLevel() + '%';
-
-    
-    const target = activeDelivery?.status === 0 ? 'Pickup' : 
-                    activeDelivery?.status === 1 ? 'Dropoff' : 'None';
-    document.getElementById('target').textContent = target;
-    
-
-    document.getElementById('time').textContent = timeRemaining.toFixed(0) + 's';
-    
-    document.getElementById('score').textContent = gameState.score + ' pts';
-
-    const navText = blockNav.getNavigationText(path, car.getPosition(), car.getRotation());
-
-    //console.log(navText.current);
-    //console.log(navText.next);
-
-    document.querySelector("#direction").textContent = path ? navText.current + (navText.next != "" ? ", " : "") + navText.next : "Finding next Delivery..."; 
-    */
+const canvas = document.getElementById('miniMapCanvas')
+const ctx = canvas.getContext('2d')
+const byId = (id) => document.getElementById(id)
+export function updateHud(gauge, job, truck, nav, score, service) {
+  const sec = Math.ceil(job.remaining || 0)
+  const time = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  gauge.setString('timeRemaining', time)
+  for (const [key, value] of Object.entries({
+    speed: Math.abs(truck.velocity) * 50,
+    batteryPercentage: truck.powerLevel,
+    odemeter: truck.distance,
+    vehicleStatus: truck.health,
+    deliveryStatus: truck.packageHealth,
+  }))
+    gauge.setNumber(key, Math.round(value))
+  const p = truck.getPosition(),
+    q = nav.path[Math.min(13, nav.path.length - 1)]
+  const diff = Math.atan2(p.x - q.x, p.z - q.z) - truck.getRotation()
+  const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
+  const instruction =
+    Math.abs(turn) > 2.35
+      ? 'Turn around'
+      : Math.abs(turn) < 0.38
+      ? 'Straight'
+      : turn > 0
+      ? 'Left'
+      : 'Right'
+  gauge.setString('directions', instruction + ' ' + Math.round(nav.meters) + ' m')
+  gauge.setNumber('directionArrow', instruction === 'Straight' ? 1 : turn > 0 ? 3 : 2)
+  byId('job').textContent = service
+    ? 'Service detour'
+    : job.job.name +
+      '  /  ' +
+      (job.step + 1) +
+      ' of ' +
+      job.job.steps.length +
+      ' · ' +
+      (job.job.pay + Math.min(job.streak, 5) * 20) +
+      ' pts'
+  byId('objectiveText').textContent = service
+    ? service === 'repair'
+      ? 'Collect green repair kit'
+      : 'Collect blue battery'
+    : job.objective
+  byId('details').textContent =
+    instruction +
+    ' ' +
+    Math.round(nav.meters) +
+    ' m' +
+    (sec ? '  /  ' + time : '') +
+    (job.fragile ? '  /  ' + truck.packageHealth + '%' : '')
+  byId('repair').textContent = (service === 'repair' ? 'Cancel' : '✚') + ' ' + truck.health + '%'
+  byId('charge').textContent =
+    (service === 'charge' ? 'Cancel' : 'ϟ') + ' ' + Math.round(truck.powerLevel) + '%'
+  byId('repair').disabled = truck.health >= 100
+  byId('charge').disabled = truck.powerLevel > 98
+  byId('score').textContent = score + ' pts'
 }
 
-let interval = false;
-
-function updateSpeedo(value)
-{
-    if(interval) return;
-    gaugeCluster.setNumber("speed", value);
-    interval = true;
-
-    setTimeout(() => {interval = false}, 100);
+export function drawMap(truck, traffic, supplies, nav, goal) {
+  const p = truck.getPosition()
+  ctx.fillStyle = '#243338'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.save()
+  ctx.translate(canvas.width / 2, canvas.height * 0.61)
+  ctx.scale(0.68, 0.68)
+  ctx.rotate(truck.getRotation())
+  ctx.translate(-p.x, -p.z)
+  ctx.fillStyle = '#255a71'
+  ctx.fillRect(415, -500, 90, 2000)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  function line(points, color, width) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.beginPath()
+    for (const v of points) ctx.lineTo(v.x, v.z)
+    ctx.stroke()
+  }
+  for (const r of roads) line(r.points, '#617177', r.width * 2)
+  line(nav.path, '#ffb25d', 6)
+  for (const c of traffic.cars) {
+    const q = c.group.position
+    ctx.fillStyle = c.tow ? '#e6534c' : '#d7c6bb'
+    if (c.group.visible) ctx.fillRect(q.x - 4, q.z - 4, 8, 8)
+  }
+  for (const { group, repair } of supplies.items) {
+    if (!group.visible) continue
+    const { x, z } = group.position
+    ctx.fillStyle = repair ? '#40ffab' : '#68d8ff'
+    ctx.fillRect(x - 9, z - 3, 18, 6)
+    if (repair) ctx.fillRect(x - 3, z - 9, 6, 18)
+  }
+  ctx.strokeStyle = '#ffaf4b'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.arc(sites[goal].p.x, sites[goal].p.z, 14, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+  ctx.save()
+  ctx.translate(canvas.width / 2, canvas.height * 0.61)
+  ctx.fillStyle = 'white'
+  ctx.beginPath()
+  ctx.moveTo(0, -12)
+  ctx.lineTo(9, 10)
+  ctx.lineTo(0, 6)
+  ctx.lineTo(-9, 10)
+  ctx.fill()
+  ctx.restore()
 }

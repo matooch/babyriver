@@ -1,196 +1,92 @@
-import * as THREE from "three";
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { scene } from "./scene";
-const loader = new GLTFLoader();
-let time = 0;
-let angleY = 0;
-export class Delivery
-{
-    constructor(pickupPos, dropOffPos, setPath, onPackagePickup, onComplete)
-    {
-        this.pickup = this.spawnItem(pickupPos, "PackagePickup.glb");
-        this.dropOff = this.spawnItem(dropOffPos, "Dropoff.glb");
-        //this.scene = scene;
-        scene.add(this.pickup);
-        //scene.add(this.dropOff);
+import { sites, routesTo, distance } from './roads.js'
 
-        this.status = 0;
-
-        this.timeLimit = 120;
-        this.startTime = Date.now();
-        this.reward = 100;
-        this.setPath = setPath;
-
-        this.setPath(this.getCurrentTarget().position);
-        this.onPackagePickup = onPackagePickup;
-        this.onComplete = onComplete;
-        this.elapsed = 0;
-
-        this.colors = {
-            Blue: 0x0080FF,
-            Orange: 0xEB8807,
-            Red:   0xD42231
-        };
-        this.materialCache = {};
+const contracts = [
+  { name: 'Market run', steps: ['Collect the parcel', 'Deliver the parcel'], pay: 100 },
+  { name: 'Road crew', steps: ['Ram the striped crates', 'Ram the striped crates'], pay: 150 },
+  { name: 'Cold chain', steps: ['Load ice packs', 'Rush to the clinic'], pay: 180 },
+  { name: 'Signal survey', steps: ['Park to scan', 'Park to scan'], pay: 160 },
+  { name: 'Glassworks', steps: ['Load glass', 'Keep cargo above 50%'], pay: 200 },
+  { name: 'Night mail', steps: ['Load the mail', 'First drop', 'Final drop'], pay: 240 },
+]
+export class Dispatch {
+  constructor() {
+    this.reset()
+  }
+  reset() {
+    this.completed = 0
+    this.index = 0
+    this.streak = 0
+    this.begin(9, true)
+  }
+  begin(from, first = false) {
+    this.job = contracts[this.index % contracts.length]
+    this.step = 0
+    this.remaining = null
+    this.stopped = 0
+    this.goal = first ? 5 : this.pick(from)
+  }
+  pick(from) {
+    const { costs } = routesTo(from)
+    const options = sites.filter((s) => costs[s.id] > 185 && costs[s.id] < 650)
+    return options[Math.floor(Math.random() * options.length)].id
+  }
+  get smash() {
+    return this.job.name === 'Road crew'
+  }
+  get survey() {
+    return this.job.name === 'Signal survey'
+  }
+  get fragile() {
+    return this.job.name === 'Glassworks' && this.step > 0
+  }
+  get objective() {
+    const action =
+      this.survey && this.stopped > 0
+        ? 'Scanning ' + Math.ceil(this.stopped * 50) + '%'
+        : this.job.steps[this.step]
+    return action + ' · ' + sites[this.goal].name
+  }
+  update(dt, truck) {
+    const speed = Math.abs(truck.velocity)
+    if (this.remaining !== null) {
+      this.remaining -= dt
+      if (this.remaining <= 0) return this.finish(truck, 'Time expired')
     }
-
-    getMaterial(name) {
-        if (!this.materialCache[name]) {
-            this.materialCache[name] = new THREE.MeshBasicMaterial({
-                color: this.colors[name],
-                flatShading: true
-            });
-        }
-        return this.materialCache[name];
+    if (this.fragile && truck.packageHealth <= 50) return this.finish(truck, 'Glass shattered')
+    if (distance(truck.getPosition(), sites[this.goal].p) > (this.smash ? 10 : 17)) {
+      this.stopped = 0
+      return
     }
-
-    
-
-    spawnItem(position, path)
-    {
-        let group = new THREE.Group();
-        loader.load('assets/models/' + path,
-            (gltf) => {
-                const model = gltf.scene;
-                const clone = model.clone(true);
-                const _miniClone = model.clone(true);
-
-                group.add(clone);
-                group.add(_miniClone);
-                clone.scale.set(10,10,10);
-                _miniClone.scale.set(30,30,30);
-                
-                clone.traverse(child => {
-                    if(child.isMesh)
-                    {
-                        child.material = this.getMaterial(child.material.name);
-                    }
-                })
-
-                _miniClone.traverse(child => {
-                    if(child.isMesh)
-                    {
-                        child.layers.set(3);
-                        child.material = this.getMaterial(child.material.name);
-                    }
-                })
-                
-                },
-                undefined,
-                (error) => 
-                {
-                    console.error(error);
-                }
-        );
-        group.position.set(position.x, 0, position.z);
-        group.layers.set(1);
-        return group;
+    if (this.survey) {
+      this.stopped = speed < 0.08 ? this.stopped + dt : 0
+      if (this.stopped < 2) return
+      this.stopped = 0
     }
-
-    cleanUp()
-    {
-        scene.remove(this.pickup);
-        scene.remove(this.dropOff);
+    if (this.smash && speed < 0.2) return
+    if (++this.step === this.job.steps.length) return this.finish(truck)
+    if (!this.survey && !this.smash) truck.packageHealth = 100
+    const last = this.goal
+    this.goal = this.pick(last)
+    if (this.job.name === 'Cold chain') this.remaining = 18 + routesTo(this.goal).costs[last] / 26
+    return {
+      message: this.smash
+        ? 'Road cleared'
+        : this.survey
+        ? 'Signal locked'
+        : this.step === 1
+        ? 'Cargo loaded'
+        : 'Mail delivered',
+      smash: this.smash,
     }
-
-    getPickup()
-    {
-        return this.pickup;
-    }
-    getDropOff()
-    {
-        return this.dropOff;
-        
-    }
-
-    getCurrentTarget()
-    {
-        if(this.status === 2) return null;
-
-        return this.status === 0 ? this.pickup : this.dropOff;
-    }
-
-    update(vehiclePosition)
-    {
-        const currentTime = Date.now();
-        const deltaTime = (currentTime - time) / 1000;
-        time = currentTime;
-        this.elapsed += deltaTime;
-        // When active, we want to have the target set
-        // Check vehicle poistion to the current target
-        // When the target is close enought, increase the status,
-        // then dispose of the target fron the scene
-
-        // if the status is 2 (or more) then invoke the callback, and the class will be completed, probably will make a new one
-
-        const target = this.getCurrentTarget().position;
-        const distance = Math.sqrt(
-            Math.pow(vehiclePosition.x - target.x, 2) + 
-            Math.pow(vehiclePosition.z - target.z, 2)
-        );
-        
-        if (distance < 5) {
-
-            this.setPickup();
-        }
-
-        const angularSpeed = Math.PI / 4;          // 45° per second
-
-        // increase the angle by how much it should rotate this frame
-        angleY += deltaTime * angularSpeed;
-
-        // apply to the mesh
-
-        if(this.getCurrentTarget())
-        {
-            this.getCurrentTarget().rotation.set(0, angleY, 0);
-            const amplitude = 1.5;          // how high/low the object moves (units)
-            const frequency = 0.2;          // cycles per second
-
-            // y(t) = base + amplitude * sin(2π * frequency * t)
-            this.getCurrentTarget().position.y =
-                amplitude * Math.sin(
-                    2 * Math.PI * frequency * this.elapsed
-                );
-        } 
-        
-    }
-
-    setPickup()
-    {
-        if(this.status === 0)
-        {
-            scene.remove(this.pickup);
-            scene.add(this.dropOff);
-            this.onPackagePickup();
-        }
-        else
-        {
-            scene.remove(this.dropOff);
-        }
-        
-        this.status++;
-
-
-        if(this.status >= 2)
-        {
-            this.onComplete(this.reward);
-        }
-        else
-        {
-            this.setPath(this.dropOff.position);
-        }
-    }
-
+  }
+  finish(truck, failure) {
+    const smash = this.smash
+    truck.packageHealth = 0
+    this.streak = failure ? 0 : this.streak + 1
+    const reward = failure ? 0 : this.job.pay + Math.min(5, this.streak - 1) * 20
+    if (!failure) this.completed++
+    this.index++
+    this.begin(this.goal)
+    return { message: failure || 'Job complete  +' + reward, reward, smash }
+  }
 }
-
-/*
-        currentDelivery: {
-        status: 'going_to_pickup',
-        pickupPos: pickupPos,
-        dropoffPos: dropoffPos,
-        timeLimit: 120,
-        reward: 100,
-        startTime: Date.now()
-    },
-*/
