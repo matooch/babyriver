@@ -444,3 +444,41 @@ body {
     height: auto;
   }
 }
+#heat:not(:empty) {
+  position: absolute;
+  top: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  color: #ffcb82;
+  background: #251f23ed;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#heat.wanted:not(:empty) {
+  color: #fff;
+  background: linear-gradient(100deg, #a62034, #421f39 46%, #163e94);
+  border-left: 5px solid #ff425c;
+  border-right: 5px solid #559aff;
+}
+#heat.evading:not(:empty) {
+  color: #65f4c8;
+  border: 1px solid currentColor;
+}
+@media (max-width: 800px), (max-height: 520px) {
+  #heat:not(:empty) {
+    top: 84px;
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  #introPanel .center {
+    gap: 9px;
+  }
+  #introPanel img {
+    max-height: 16vh;
+  }
+}

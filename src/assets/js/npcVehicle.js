@@ -1,3 +1,4 @@
+import { equipPatrol } from './pursuit.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { sites, roads, routesTo, distance } from './roads.js'
@@ -40,7 +41,7 @@ export class Traffic {
   reset() {
     this.locks.clear()
     for (const c of this.cars) {
-      c.model.traverse((o) => {
+      c.group.traverse((o) => {
         if (o.isMesh) o.material.dispose()
       })
       this.scene.remove(c.group)
@@ -52,24 +53,29 @@ export class Traffic {
       const id = this.cars.length
       const group = new T.Group(),
         model = this.models[id % 2].clone()
+      const patrol = [1, 7, 13].includes(id)
       model.traverse((o) => {
         if (!o.isMesh) return
         o.castShadow = true
         o.material = new T.MeshStandardMaterial({
           color:
-            { White: paint[id % 5], Grey: 0xbbbaba, Orange: 0x493648, Black: 0x232433 }[
-              o.material.name
-            ] ?? 0xf6e5cb,
+            {
+              White: patrol ? 0x15243c : paint[id % 5],
+              Grey: 0xbbbaba,
+              Orange: 0x493648,
+              Black: 0x232433,
+            }[o.material.name] ?? 0xf6e5cb,
         })
       })
       group.add(model)
       const c = { id, group, model, cruise: 18 + ((id * 7) % 16) }
+      if (patrol) equipPatrol(c)
       this.scene.add(group)
       this.spawn(c, player)
       this.cars.push(c)
     }
   }
-  spawn(c, player) {
+  spawn(c, player, nearby = false) {
     const choices = roads
       .flatMap((r) =>
         [0.32, 0.68].map((f) => {
@@ -89,7 +95,9 @@ export class Traffic {
       c.group.visible = false
       return
     }
-    const { exit, s, p } = choose(choices)
+    const { exit, s, p } = nearby
+      ? choices.sort((a, b) => distance(a.p, player) - distance(b.p, player))[0]
+      : choose(choices)
     Object.assign(c, {
       exit,
       s,
@@ -123,6 +131,13 @@ export class Traffic {
   update(dt, truck, impact) {
     const player = truck.getPosition()
     for (const c of this.cars) {
+      if (c.patrol)
+        c.lamps.forEach((lamp, i) => {
+          const lit = c.chasing && Math.floor(performance.now() / 210) % 2 === i
+          lamp.material.emissive.setHex(lit ? (i ? 0x227aff : 0xff2244) : 0)
+          lamp.material.emissiveIntensity = lit ? 4 : 0
+        })
+      if (c.chasing) continue
       if (c.tow > 0) {
         c.tow -= dt
         if (c.tow <= 0) this.spawn(c, player)
@@ -170,7 +185,7 @@ export class Traffic {
             c.tow = 7
             for (const [key, owner] of this.locks) if (owner === c) this.locks.delete(key)
           }
-          impact(p, c.hp)
+          impact(p, c.hp, c.patrol, Math.abs(v))
           continue
         }
       }

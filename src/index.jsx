@@ -1,3 +1,5 @@
+import { Pursuit } from './assets/js/pursuit'
+import { topple, restoreTrees, obstructed } from './assets/js/terrain'
 import * as T from 'three'
 import { sceneInit, scene, renderer, camera, light } from './assets/js/scene'
 import { LoadCity } from './assets/js/BuildingLoader'
@@ -23,6 +25,7 @@ const truck = new Car(gauge, {
 const traffic = new Traffic(scene),
   supplies = new Supplies(scene),
   job = new Dispatch()
+const pursuit = new Pursuit(traffic)
 const target = new T.Group()
 ring(target, 0xffac3a, 16)
 const pointer = new T.Mesh(new T.ConeGeometry(4, 7, 5), new T.MeshBasicMaterial({ color: 0xffbd4e }))
@@ -69,6 +72,8 @@ function reset() {
   score = elapsed = hudTimer = noticeTime = 0
   service = null
   job.reset()
+  pursuit.reset()
+  restoreTrees()
   traffic.reset()
   traffic.populate(21, truck.getPosition())
   supplies.reset()
@@ -81,7 +86,11 @@ function follow(dt) {
     yaw = truck.getRotation()
   const forward = new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw))
   const offset = p.clone().addScaledVector(forward, -53)
-  offset.y = 42
+  // Rise above building lots when a shortcut runs behind a building.
+  if (obstructed(p, offset)) {
+    offset.lerp(p, 0.76)
+    offset.y = 67
+  } else offset.y = 42
   light.position.set(p.x + 200, 100, p.z + 200)
   light.target.position.copy(p)
   camera.position.lerp(offset, 1 - Math.exp(-11 * dt))
@@ -92,6 +101,10 @@ function refresh() {
   if (!nav.item) service = null
   updateHud(gauge, job, truck, nav, score, service)
   drawMap(truck, traffic, supplies, nav, job.goal)
+  const alert = ui('heat')
+  alert.textContent = pursuit.label || (truck.offroad ? 'Off road · Slow terrain' : '')
+  alert.className = pursuit.level ? (pursuit.lost ? 'evading' : 'wanted') : ''
+  siren(pursuit.level && !pursuit.lost && playing)
   target.position.copy(sites[job.goal].p)
   barriers.forEach((g, i) => {
     g.visible = job.smash
@@ -113,7 +126,19 @@ function update(dt) {
   elapsed += dt
   truck.update(dt)
   truck.powerLevel = Math.max(0, truck.powerLevel - Math.abs(truck.velocity) * dt * 1.65)
-  traffic.update(dt, truck, (p, hp) => burst(p, hp ? 'Impact · car ' + hp + '/60' : 'Vehicle disabled'))
+  if (truck.offroad && Math.abs(truck.velocity) > 0.01 && topple(truck.group.position)) {
+    truck.velocity *= 0.76
+    burst(truck.group.position, 'Tree down')
+    pursuit.report(truck.group.position, 'tree')
+  }
+  traffic.update(dt, truck, (p, hp, patrol, speed) => {
+    burst(p, hp ? 'Impact · car ' + hp + '/60' : 'Vehicle disabled')
+    if (speed > 8) pursuit.report(truck.group.position, patrol ? 'patrol' : 'car')
+  })
+  pursuit.update(dt, truck, (text, delta) => {
+    score = Math.max(0, score + delta)
+    notice(text)
+  })
   if (!truck.health || !truck.powerLevel) {
     playing = false
     ui('gameOverScreen').classList.add('visible')
@@ -201,7 +226,33 @@ for (const id of ['repair', 'charge'])
     service = service === id ? null : id
     hudTimer = 0
   }
+let audio, volume
+function siren(on) {
+  if (!audio) return
+  volume.gain.setTargetAtTime(
+    on && !document.hidden && !ui('sound').checked ? 0.032 : 0,
+    audio.currentTime,
+    0.12
+  )
+}
+document.addEventListener('visibilitychange', () => siren(false))
 ui('start-game').onclick = () => {
+  if (window.AudioContext) {
+    audio = new AudioContext()
+    const tone = audio.createOscillator(),
+      wave = audio.createOscillator(),
+      depth = audio.createGain()
+    volume = audio.createGain()
+    volume.gain.value = 0
+    tone.frequency.value = 690
+    wave.frequency.value = 1.1
+    depth.gain.value = 205
+    wave.connect(depth).connect(tone.frequency)
+    tone.connect(volume).connect(audio.destination)
+    wave.start()
+    tone.start()
+  }
+
   ui('introPanel').classList.add('hidden')
   playing = true
 }

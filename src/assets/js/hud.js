@@ -83,7 +83,22 @@ export function drawMap(truck, traffic, supplies, nav, goal) {
   for (const c of traffic.cars) {
     const q = c.group.position
     ctx.fillStyle = c.tow ? '#e6534c' : '#d7c6bb'
-    if (c.group.visible) ctx.fillRect(q.x - 4, q.z - 4, 8, 8)
+    if (!c.group.visible) continue
+    if (c.patrol && !c.tow) {
+      ctx.fillStyle = 'white'
+      ctx.fillRect(q.x - 11, q.z - 7, 22, 14)
+      ctx.fillStyle = '#ff3855'
+      ctx.fillRect(q.x - 9, q.z - 5, 9, 10)
+      ctx.fillStyle = '#3175ff'
+      ctx.fillRect(q.x, q.z - 5, 9, 10)
+      if (c.chasing) {
+        ctx.strokeStyle = '#ff5360'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(q.x, q.z, 17, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    } else ctx.fillRect(q.x - 4, q.z - 4, 8, 8)
   }
   for (const { group, repair } of supplies.items) {
     if (!group.visible) continue

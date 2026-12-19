@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Vector3 } from 'three'
+import { CatmullRomCurve3, Vector3, QuadraticBezierCurve3 } from 'three'
 
 // Junction IDs are shared by dispatch, traffic and navigation.
 export const sites = [
@@ -61,6 +61,23 @@ link(8, 5, 15, [125, 425])
 link(12, 9, 15)
 link(6, 11, 15)
 link(10, 15, 16)
+
+// Blend both approaches to a bend into one continuous arc. Preserve the same
+// sample references in both directions for routing and lane following.
+for (const site of sites) {
+  if (site.exits.length !== 2) continue
+  const [a, b] = site.exits
+  const n = 12
+  const arc = new QuadraticBezierCurve3(a.points[n], site.p.clone(), b.points[n])
+  for (let i = 0; i < n; i++) {
+    a.points[i].copy(arc.getPoint(0.5 - i / (2 * n)))
+    b.points[i].copy(arc.getPoint(0.5 + i / (2 * n)))
+  }
+  site.p.copy(a.points[0])
+}
+for (const road of roads) {
+  road.length = road.points.reduce((sum, p, i, pts) => (i ? sum + p.distanceTo(pts[i - 1]) : 0), 0)
+}
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export function nearest(p) {

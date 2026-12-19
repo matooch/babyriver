@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-import { nearest } from './roads.js'
+import { terrain } from './terrain.js'
 
 const loader = new GLTFLoader()
 
@@ -265,21 +265,17 @@ export class Car {
       const moveStep = this.velocity * dt * 60
       const nextPosition = this.group.position.clone().addScaledVector(forward, moveStep)
 
-      const { road, d, index } = nearest(nextPosition)
-      if (d > road.width - 2) {
-        // A grazing impact slides along the curb. Head-on hits bounce.
-        const normal = nextPosition.clone().sub(road.points[index]).setY(0).normalize()
-        const incidence = Math.abs(normal.dot(forward))
-        if (incidence > 0.58) {
-          this.handleCollision()
-          return
-        }
-        nextPosition.addScaledVector(normal, road.width - 2 - d)
-        this.velocity *= Math.exp(-1.6 * dt)
-        this.group.rotation.y +=
-          (forward.x * normal.z - forward.z * normal.x) * normal.dot(forward) * dt * 4
+      const ground = terrain(nextPosition)
+      if (ground === 'water' || ground === 'building') {
+        this.handleCollision()
+        return
       }
-
+      this.offroad = ground === 'grass'
+      if (this.offroad) {
+        const limit = this.params.maxSpeed * (this.velocity > 0 ? 0.48 : 0.35)
+        const speed = Math.abs(this.velocity)
+        if (speed > limit) this.velocity = Math.sign(this.velocity) * Math.max(limit, speed - dt * 1.65)
+      }
       // No collision - move normally
       this.group.position.copy(nextPosition)
 
@@ -375,6 +371,7 @@ export class Car {
   resetVehicle() {
     // Reset everything to base stats
     this.powerLevel = this.params.maxPowerLevel
+    this.offroad = false
     this.setRotation(0)
     this.health = 100
     this.velocity = 0

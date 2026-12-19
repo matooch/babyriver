@@ -119,3 +119,87 @@ test('repairs restore impaired systems, pickups have cooldowns and crates break 
   supplies.reset()
   assert.ok([...supplies.items, ...supplies.crates].every((i) => i.group.visible))
 })
+
+import { Pursuit } from '../src/assets/js/pursuit.js'
+import { terrain, lots, obstructed } from '../src/assets/js/terrain.js'
+
+test('two-way bends have a shared tangent and no turn pad', () => {
+  for (const s of sites.filter((s) => s.exits.length === 2)) {
+    const [a, b] = s.exits.map((exit) => exit.points[1].clone().sub(s.p).normalize())
+    assert.ok(a.dot(b) < -0.97, s.name)
+  }
+})
+test('grass slows a moving truck without damage and roads restore acceleration', () => {
+  const t = truck()
+  Object.assign(t, {
+    carBuild: true,
+    body: new Group(),
+    cabin: new Group(),
+    wheels: { rl: new Group(), rr: new Group() },
+  })
+  t.group.position.set(380, 0, 500)
+  t.velocity = 1
+  t.setInput({ forward: true })
+  for (let i = 0; i < 60; i++) t.update(1 / 60)
+  assert.ok(t.offroad && t.velocity > 0.4 && t.velocity < 0.5)
+  assert.ok(t.group.position.z < 470)
+  assert.equal(t.health, 100)
+  t.group.position.set(250, 0, 500)
+  for (let i = 0; i < 60; i++) t.update(1 / 60)
+  assert.ok(!t.offroad && t.velocity > 0.7)
+  assert.equal(terrain({ x: 460, z: 225 }), 'water')
+  assert.equal(terrain({ x: 460, z: 540 }), 'road')
+})
+function scenario() {
+  const traffic = new Traffic(new Group()),
+    t = truck()
+  traffic.models = [new Group(), new Group()]
+  t.group.position.set(250, 0, 500)
+  traffic.populate(2, t.group.position)
+  const unit = traffic.cars[1]
+  unit.group.position.set(250, 0, 420)
+  const chase = new Pursuit(traffic)
+  return { traffic, t, unit, chase }
+}
+test('cover blocks witnesses, repeated damage triggers a chase, six seconds unseen pays out', () => {
+  const { t, unit, chase } = scenario()
+  const p = t.group.position
+  lots.push({ x: 250, z: 460 })
+  try {
+    assert.ok(obstructed(unit.group.position, p))
+    chase.report(p, 'car')
+    assert.equal(chase.level, 0)
+    chase.report(p, 'car')
+    assert.equal(chase.level, 1)
+  } finally {
+    lots.pop()
+  }
+  p.set(820, 0, 600)
+  let points = 0
+  for (let i = 0; i < 61; i++) chase.update(0.1, t, (_, value) => (points += value))
+  assert.equal(points, 75)
+  assert.equal(chase.level, 0)
+  assert.ok(!unit.chasing)
+})
+test('witnessed damage triggers a ram and a stationary player gets fined', () => {
+  const { t, unit, chase } = scenario()
+  chase.report(t.group.position, 'tree')
+  assert.ok(unit.chasing)
+  let points = 0
+  for (let i = 0; i < 80; i++) chase.update(0.1, t, (_, value) => (points += value))
+  assert.ok(t.health < 100)
+  assert.equal(points, -100)
+  assert.equal(chase.level, 0)
+})
+test('a head-on counter hit disables a pursuing patrol and calls backup', () => {
+  const { traffic, t, unit, chase } = scenario()
+  traffic.populate(8, t.group.position)
+  unit.group.position.copy(t.group.position)
+  unit.group.position.z -= 8
+  t.velocity = 1
+  chase.report(t.group.position, 'car')
+  chase.update(0.05, t, () => {})
+  assert.equal(unit.hp, 0)
+  assert.ok(unit.tow > 0 && !unit.chasing)
+  assert.ok(traffic.cars[7].chasing)
+})
