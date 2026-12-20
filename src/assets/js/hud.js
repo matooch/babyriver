@@ -56,10 +56,9 @@ export function updateHud(gauge, job, truck, nav, score, service) {
     (service === 'charge' ? 'Cancel' : 'ϟ') + ' ' + Math.round(truck.powerLevel) + '%'
   byId('repair').disabled = truck.health >= 100
   byId('charge').disabled = truck.powerLevel > 98
-  byId('score').textContent = score + ' pts'
 }
 
-export function drawMap(truck, traffic, supplies, nav, goal) {
+export function drawMap(truck, traffic, supplies, nav, goal, arcade) {
   const p = truck.getPosition()
   ctx.fillStyle = '#243338'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -106,6 +105,14 @@ export function drawMap(truck, traffic, supplies, nav, goal) {
     ctx.fillStyle = repair ? '#40ffab' : '#68d8ff'
     ctx.fillRect(x - 9, z - 3, 18, 6)
     if (repair) ctx.fillRect(x - 3, z - 9, 6, 18)
+  }
+  for (const { group, type, time } of arcade.items) {
+    if (time > 0) continue
+    ctx.fillStyle = { coin: '#ffdf4f', boost: '#ff6837', magnet: '#e694ff', shield: '#5eeeff' }[type]
+    const size = type === 'coin' ? 2.8 : 6
+    ctx.beginPath()
+    ctx.arc(group.position.x, group.position.z, size, 0, Math.PI * 2)
+    ctx.fill()
   }
   ctx.strokeStyle = '#ffaf4b'
   ctx.lineWidth = 5

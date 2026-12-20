@@ -31,6 +31,7 @@ export class Car {
     this.powerLevel = this.params.maxPowerLevel
     this.canMove = true
     this.carBuild = false
+    this.boost = this.shield = this.magnet = 0
     this.health = 100
     this.packageHealth = 0
     this.systems = [false, false, false, false]
@@ -197,12 +198,16 @@ export class Car {
     if (!this.carBuild || !this.body || !this.cabin || !this.wheels) return
     this.cooldown = Math.max(0, (this.cooldown || 0) - dt)
     this.canMove = !this.cooldown
+    for (const key of ['boost', 'shield', 'magnet']) this[key] = Math.max(0, this[key] - dt)
+    const cap = this.params.maxSpeed * (this.boost ? 1.6 : 1)
+    if (this.velocity > cap) this.velocity = Math.max(cap, this.velocity - dt * 1.8)
     // Handle acceleration
     if (this.input.forward && this.powerLevel > 0 && this.canMove) {
-      this.velocity += this.params.acceleration * dt * 60
-      if (this.velocity > this.params.maxSpeed) {
-        this.velocity = this.params.maxSpeed
-      }
+      if (this.velocity < cap)
+        this.velocity = Math.min(
+          cap,
+          this.velocity + this.params.acceleration * dt * 60 * (this.boost ? 3 : 1)
+        )
     } else if (this.input.backward && this.powerLevel > 0 && this.canMove) {
       this.velocity -= this.params.deceleration * dt * 60
       if (this.velocity < -this.params.maxSpeed * 0.5) {
@@ -267,7 +272,7 @@ export class Car {
 
       const ground = terrain(nextPosition)
       if (ground === 'water' || ground === 'building') {
-        this.handleCollision()
+        this.handleCollision(Math.abs(this.velocity), true)
         return
       }
       this.offroad = ground === 'grass'
@@ -373,6 +378,7 @@ export class Car {
     this.powerLevel = this.params.maxPowerLevel
     this.offroad = false
     this.setRotation(0)
+    this.boost = this.shield = this.magnet = 0
     this.health = 100
     this.velocity = 0
     this.steering = this.packageHealth = this.distance = this.cooldown = 0
@@ -399,13 +405,18 @@ export class Car {
     return this.group
   }
 
-  handleCollision(force = Math.abs(this.velocity)) {
+  handleCollision(force = Math.abs(this.velocity), solid = false) {
     if (!this.canMove) {
       this.velocity = 0
       return
     }
     this.cooldown = 0.38
     this.canMove = false
+    if (this.shield) {
+      this.onShield?.()
+      if (solid) this.velocity *= -0.4
+      return
+    }
     this.velocity = -Math.sign(this.velocity) * Math.min(0.32, Math.abs(this.velocity) * 0.6)
     const damage = Math.min(24, Math.round(force * 17))
     this.health = Math.max(0, this.health - damage)

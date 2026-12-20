@@ -203,3 +203,120 @@ test('a head-on counter hit disables a pursuing patrol and calls backup', () => 
   assert.ok(unit.tow > 0 && !unit.chasing)
   assert.ok(traffic.cars[7].chasing)
 })
+
+import { Arcade, Particles } from '../src/assets/js/arcade.js'
+
+test('a second patrol joins on sight even at one star, but cannot see through cover', () => {
+  const { traffic, t, unit, chase } = scenario()
+  traffic.populate(8, t.group.position)
+  const backup = traffic.cars[7]
+  backup.group.position.set(355, 0, 500)
+  lots.push({ x: 300, z: 500 })
+  try {
+    chase.report(t.group.position, 'car')
+    chase.update(0.05, t, () => {})
+    assert.ok(unit.chasing && !backup.chasing)
+  } finally {
+    lots.pop()
+  }
+  chase.update(0.05, t, () => {})
+  assert.equal(chase.level, 1)
+  assert.ok(backup.chasing)
+})
+
+function queue() {
+  const traffic = new Traffic(new Group()),
+    t = truck()
+  traffic.models = [new Group(), new Group()]
+  traffic.populate(1, t.group.position)
+  const c = traffic.cars[0]
+  c.exit = sites[9].exits.find((e) => e.to === 5)
+  c.s = 42
+  c.group.position.copy(lane(c.exit, c.s))
+  t.group.position.copy(lane(c.exit, 75))
+  traffic.spawn = () => assert.fail('driver disappeared')
+  return { t, c, traffic }
+}
+test('a driver honks then goes around a parked truck and merges without jumping', () => {
+  const { t, c, traffic } = queue()
+  let honks = 0
+  traffic.onHorn = () => honks++
+  for (let i = 0; i < 220; i++) {
+    const before = c.group.position.clone()
+    traffic.update(0.05, t, () => assert.fail('collision'))
+    assert.ok(distance(before, c.group.position) < 2)
+    assert.ok(distance(c.group.position, t.group.position) > 9)
+  }
+  assert.ok(honks > 0 && c.s > 100 && !c.pass)
+})
+test('a blocked driver gets angry, waits beyond nine seconds and passes when clear', () => {
+  const { t, c, traffic } = queue()
+  traffic.planPass = () => null
+  const moods = []
+  traffic.onHorn = (c) => moods.push(c.mood)
+  for (let i = 0; i < 240; i++) traffic.update(0.05, t, () => assert.fail())
+  assert.ok(moods.includes(1) && moods.includes(2))
+  assert.ok(c.s < 75)
+  delete traffic.planPass
+  for (let i = 0; i < 140; i++) traffic.update(0.05, t, () => assert.fail())
+  assert.ok(c.s > 100)
+})
+
+test('coins award points and battery, magnet attracts and pickups reset', () => {
+  const t = truck(),
+    a = new Arcade(new Group())
+  let score = 0
+  const collect = (_, text, value) => (score += value)
+  t.powerLevel = 50
+  const coins = a.items.filter((i) => i.type === 'coin')
+  for (const item of coins.slice(0, 10)) {
+    t.group.position.copy(item.origin)
+    a.update(0.05, t, collect)
+  }
+  assert.equal(score, 50)
+  assert.equal(t.powerLevel, 65)
+  const pack = a.items.find((i) => i.type === 'magnet')
+  t.group.position.copy(pack.group.position)
+  a.update(0.05, t, collect)
+  assert.equal(t.magnet, 12)
+  t.group.position.copy(coins[12].origin).add(new Vector3(30, 0, 0))
+  for (let i = 0; i < 8; i++) a.update(0.05, t, collect)
+  assert.ok(coins[12].time > 0)
+  a.reset()
+  assert.equal(a.coins, 0)
+  assert.ok(a.items.every((o) => o.group.visible))
+})
+test('boost and shield work, expire, and leave the base vehicle stats intact', () => {
+  const t = truck(),
+    a = new Arcade(new Group())
+  Object.assign(t, {
+    carBuild: true,
+    body: new Group(),
+    cabin: new Group(),
+    wheels: { rl: new Group(), rr: new Group() },
+  })
+  for (const type of ['shield', 'boost']) {
+    t.group.position.copy(a.items.find((i) => i.type === type).group.position)
+    a.update(0.05, t, () => {})
+  }
+  t.packageHealth = 100
+  t.handleCollision(1)
+  assert.equal(t.packageHealth, 100)
+  assert.equal(t.health, 100)
+  t.setInput({ forward: true })
+  for (let i = 0; i < 150; i++) {
+    t.group.position.set(250, 0, 500)
+    t.update(1 / 60)
+  }
+  assert.equal(t.velocity, 1.6)
+  const fx = new Particles(new Group())
+  fx.update(0.05, t)
+  assert.ok(fx.mesh.count > 0)
+  for (let i = 0; i < 90; i++) {
+    t.group.position.set(250, 0, 500)
+    t.update(0.1)
+  }
+  assert.equal(t.velocity, 1)
+  t.handleCollision(1)
+  assert.ok(t.health < 100)
+})

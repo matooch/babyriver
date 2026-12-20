@@ -80,9 +80,12 @@ export class Pursuit {
       // Send distant backup from a nearby street outside the immediate play area.
       if (distance(c.group.position, p) > 150) this.traffic.spawn(c, p, true)
       if (c.tow) continue
-      for (const [id, owner] of this.traffic.locks) if (owner === c) this.traffic.locks.delete(id)
-      Object.assign(c, { chasing: true, plan: 0, ramCooldown: 0, boost: 0 })
+      this.join(c)
     }
+  }
+  join(c) {
+    for (const [id, owner] of this.traffic.locks) if (owner === c) this.traffic.locks.delete(id)
+    Object.assign(c, { chasing: true, plan: 0, ramCooldown: 0, boost: 0, pass: null, wait: 0 })
   }
   finish(p) {
     for (const c of this.units)
@@ -103,9 +106,16 @@ export class Pursuit {
     }
     const p = truck.getPosition(),
       units = this.units
-    const seen = units.some(
-      (c) => distance(c.group.position, p) < 135 && !obstructed(c.group.position, p)
-    )
+    // Dispatch level sets the minimum, not a cap on eyewitnesses.
+    let seen = false
+    for (const unit of units) {
+      if (distance(unit.group.position, p) >= 135 || obstructed(unit.group.position, p)) continue
+      seen = true
+      if (!unit.chasing) {
+        this.join(unit)
+        notify('Another patrol joined!', 0)
+      }
+    }
     this.lost = seen ? 0 : this.lost + dt
     if (seen) this.lastSeen.copy(p)
     if (this.lost >= 6) {
@@ -195,6 +205,8 @@ export class Pursuit {
         : this.lost
         ? 'Out of sight · ' + Math.ceil(6 - this.lost) + 's'
         : 'Break sight for 6s'
-    return '★'.repeat(this.level) + '  ' + status
+    return (
+      '★'.repeat(this.level) + ' · ' + this.units.filter((c) => c.chasing).length + ' PD · ' + status
+    )
   }
 }

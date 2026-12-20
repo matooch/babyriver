@@ -1,3 +1,4 @@
+import { terrain } from './terrain.js'
 import { equipPatrol } from './pursuit.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -108,6 +109,9 @@ export class Traffic {
       tow: 0,
       stun: 0,
       wait: 0,
+      pass: null,
+      mood: 0,
+      horn: 0,
     })
     c.group.position.copy(p)
     c.group.visible = true
@@ -128,6 +132,32 @@ export class Traffic {
     c.exit = next[id]
     c.s = 0
   }
+  // Reserve a clear shoulder or the opposite lane before leaving the queue.
+  planPass(c, player, dir) {
+    for (const sign of [1, -1]) {
+      const normal = new T.Vector3(dir.z * sign, 0, -dir.x * sign)
+      const side = player.clone().addScaledVector(normal, 13)
+      const end = side.clone().addScaledVector(dir, 14)
+      const entry = side.clone().addScaledVector(dir, -10)
+      const clear = [entry, side, end].every((point) => {
+        if (!['road', 'grass'].includes(terrain(point))) return false
+        return this.cars.every((o) => {
+          if (o === c) return true
+          const q = o.group.position
+          if (distance(q, point) < 12) return false
+          const approaching = (q.x - point.x) * dir.x + (q.z - point.z) * dir.z
+          const lateral = (q.x - point.x) * normal.x + (q.z - point.z) * normal.z
+          return !(
+            approaching > 0 &&
+            approaching < 46 &&
+            Math.abs(lateral) < 8 &&
+            o.exit?.to !== c.exit.to
+          )
+        })
+      })
+      if (clear) return { entry, side, end, dir: dir.clone(), stage: 0 }
+    }
+  }
   update(dt, truck, impact) {
     const player = truck.getPosition()
     for (const c of this.cars) {
@@ -147,7 +177,7 @@ export class Traffic {
         gap = c.exit.road.length - c.s,
         junction = c.exit.to
       const dir = lane(c.exit, Math.min(c.s + 6, c.exit.road.length))
-        .sub(p)
+        .sub(lane(c.exit, c.s))
         .normalize()
       let target = Math.min(c.cruise, c.exit.road.width * 1.6) * (c.hp < 40 ? 0.65 : 1)
       if (gap < 36) {
@@ -156,6 +186,7 @@ export class Traffic {
         else if (owner !== c) target = Math.min(target, Math.max(0, (gap - 19) * 2))
         target = Math.min(target, 15)
       }
+      let blocked = false
       // Slow behind the truck or a queue. Only the leading car proceeds.
       for (const other of [truck, ...this.cars]) {
         if (other === c || other.tow) continue
@@ -163,8 +194,11 @@ export class Traffic {
         const x = q.x - p.x,
           z = q.z - p.z,
           ahead = x * dir.x + z * dir.z
-        if (ahead > 0 && ahead < 40 && Math.abs(x * dir.z - z * dir.x) < 7)
+        if (other === truck && c.pass) continue
+        if (ahead > 0 && ahead < 40 && Math.abs(x * dir.z - z * dir.x) < (other === truck ? 10 : 7)) {
+          if (other === truck && ahead < 20 && Math.abs(truck.velocity) < 0.09) blocked = true
           target = Math.min(target, Math.max(0, (ahead - 15) * 1.6))
+        }
       }
       c.stun = Math.max(0, c.stun - dt)
       if (distance(player, p) < 9 && !c.stun && truck.canMove) {
@@ -191,16 +225,72 @@ export class Traffic {
       }
       if (c.stun) continue
       c.speed += T.MathUtils.clamp(target - c.speed, -55 * dt, 12 * dt)
-      c.wait = c.speed < 1 ? c.wait + dt : 0
-      if (c.wait > 9) {
-        for (const [key, owner] of this.locks) if (owner === c) this.locks.delete(key)
-        this.spawn(c, player)
+      c.wait = blocked && c.speed < 3 ? c.wait + dt : 0
+      c.horn = Math.max(0, c.horn - dt)
+      if (c.wait > 1.1 && !c.horn) {
+        c.mood = c.wait > 3 ? 2 : 1
+        c.horn = c.mood === 2 ? 3 : 2
+        this.onHorn?.(c)
+      }
+      if (!blocked && !c.pass) c.mood = 0
+      if (c.wait > 2.4 && !c.pass && (gap >= 36 || this.locks.get(junction) === c)) {
+        c.pass = this.planPass(c, player, dir)
+      }
+      if (c.pass && c.pass.stage < 3) {
+        const pass = c.pass,
+          waypoint = [pass.entry, pass.side, pass.end][pass.stage]
+        const step = p
+          .clone()
+          .lerp(waypoint, Math.min(1, (dt * 14) / Math.max(0.01, distance(waypoint, p))))
+        if (
+          distance(step, player) < 9.5 ||
+          this.cars.some((o) => o !== c && distance(step, o.group.position) < 9) ||
+          !['road', 'grass'].includes(terrain(step))
+        ) {
+          c.pass.stage = 3
+          c.speed = 0
+          continue
+        }
+        const yaw = Math.atan2(step.x - p.x, step.z - p.z) - c.group.rotation.y
+        c.group.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * Math.min(1, dt * 10)
+        p.copy(step)
+        if (distance(waypoint, p) < 0.1) pass.stage++
+        if (pass.stage === 3) {
+          // Rejoin beyond the obstacle, even if it straddles the intersection.
+          const advance = Math.max(0, pass.end.clone().sub(lane(c.exit, c.s)).dot(pass.dir))
+          c.s += advance
+          if (c.s >= c.exit.road.length) {
+            const over = c.s - c.exit.road.length
+            this.depart(c)
+            c.s = over
+          }
+        }
         continue
       }
-      c.s += c.speed * dt
+      c.s += (c.pass ? Math.min(c.speed, 10) : c.speed) * dt
       if (c.s >= c.exit.road.length) this.depart(c)
       if (c.s > 18 && this.locks.get(c.from) === c) this.locks.delete(c.from)
       const next = lane(c.exit, c.s)
+      if (c.pass) {
+        const delta = distance(next, p)
+        if (delta > 18 * dt) next.lerp(p, 1 - (18 * dt) / delta)
+        // A turn at the junction may put the truck between us and our exit.
+        // Steer around its footprint instead of cutting through it to merge.
+        if (distance(next, player) < 11) {
+          const radial = p.clone().sub(player).normalize()
+          const tangent = new T.Vector3(-radial.z, 0, radial.x)
+          if (tangent.dot(next.clone().sub(p)) < 0) tangent.negate()
+          next.copy(p).addScaledVector(tangent, 14 * dt)
+        }
+        if (
+          !['road', 'grass'].includes(terrain(next)) ||
+          this.cars.some((o) => o !== c && distance(next, o.group.position) < 8)
+        ) {
+          c.speed = 0
+          continue
+        }
+        if (delta <= 18 * dt) c.pass = null
+      }
       if (next.distanceToSquared(p) > 0.00001) {
         const angle = Math.atan2(next.x - p.x, next.z - p.z)
         const diff = angle - c.group.rotation.y

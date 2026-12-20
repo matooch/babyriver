@@ -24,17 +24,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <title>Grid Runner</title>
-  <script type="module" crossorigin src="/gridrunner/assets/index-BFaB2tRW.js"></script>
-  <link rel="stylesheet" crossorigin href="/gridrunner/assets/index-B5-RMmES.css">
+  <script type="module" crossorigin src="/gridrunner/assets/index-Okt1KTqM.js"></script>
+  <link rel="stylesheet" crossorigin href="/gridrunner/assets/index-CX7a6OAk.css">
 </head>
 <body>
     <div class="overlay" id="introPanel">
         <div class="center">
             <img src="assets/images/TitleText.png" >
             <h2>RIVER SHIFT</h2>
-            <p>Follow the gold trail across three bridges. Deliver cargo, scan junctions and smash striped crates for salvage. Chain successful jobs for bonus pay.</p>
+            <p>Follow the gold trail across three bridges. Deliver cargo, scan junctions and smash striped crates for salvage. Grab orange boosts, blue shields and purple magnets. Every 10 coins recharge your battery.</p>
             <p>Cut across grass to lose patrols. Crashes and fallen trees draw police attention. Stay out of sight for six seconds to escape. Tap either meter for repairs or power.</p>
-            <label><input id="sound" type="checkbox"> Mute police sirens</label>
+            <label><input id="sound" type="checkbox"> Mute sirens and horns</label>
             <button id="start-game" class="btn">Start shift</button>
         </div>
     </div>
@@ -42,7 +42,7 @@
         <div class="canvas-wrapper">
             <div class="panel" id="control-instructions">WASD / Arrows<button class="btn restartButton">Reset</button></div>
             <div class="panel" id="objective"><h3 id="job"></h3><p id="objectiveText"></p><small id="details"></small></div>
-            <div id="meters"><strong id="score"></strong><button id="repair" aria-label="Route to repair kit"></button><button id="charge" aria-label="Route to battery"></button></div>
+            <div id="meters"><strong id="score"></strong><button id="repair" aria-label="Route to repair kit"></button><button id="charge" aria-label="Route to battery"></button><strong id="effects"></strong></div>
             <output id="heat"></output>
             <output id="toast"></output>
             <canvas id="gameCanvas" width="1200" height="600"></canvas>

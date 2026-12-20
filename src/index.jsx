@@ -1,3 +1,4 @@
+import { Arcade, Particles } from './assets/js/arcade'
 import { Pursuit } from './assets/js/pursuit'
 import { topple, restoreTrees, obstructed } from './assets/js/terrain'
 import * as T from 'three'
@@ -33,7 +34,14 @@ pointer.rotation.x = Math.PI
 target.add(pointer)
 const barriers = [crate(scene), crate(scene), crate(scene)]
 const trail = Array.from({ length: 14 }, () => box(scene, 0xffbd49, 0, 0, 0, 1.3, 0.15, 3))
-const sparks = Array.from({ length: 16 }, () => box(scene, 0xffb13b, 0, -10, 0, 0.8, 0.8, 0.8))
+const arcade = new Arcade(scene),
+  fx = new Particles(scene)
+const bubble = new T.Mesh(
+  new T.IcosahedronGeometry(9, 1),
+  new T.MeshBasicMaterial({ color: 0x65eaff, wireframe: true, transparent: true, opacity: 0.27 })
+)
+bubble.visible = false
+scene.add(bubble)
 scene.add(truck.group, target)
 let best = 0
 try {
@@ -50,18 +58,12 @@ function notice(text) {
   ui('toast').textContent = text
   noticeTime = 2
 }
-function burst(p, text, points = 0) {
+function burst(p, text, points = 0, color = 0xffad43) {
   score += points
-  notice(text)
-  for (const s of sparks) {
-    s.position.set(p.x, 4, p.z)
-    s.userData.v = new T.Vector3(
-      Math.random() - 0.5,
-      Math.random() * 0.8,
-      Math.random() - 0.5
-    ).multiplyScalar(32)
-  }
+  if (text) notice(text)
+  fx.emit(p, color, text ? 26 : 10)
 }
+truck.onShield = () => burst(truck.getPosition(), 'Shield absorbed hit', 0, 0x52dfff)
 truck.onDamage = (damage) => {
   if (damage) burst(truck.getPosition(), 'Hull −' + damage)
 }
@@ -78,7 +80,9 @@ function reset() {
   traffic.populate(21, truck.getPosition())
   supplies.reset()
   ui('gameOverScreen').classList.remove('visible')
-  for (const s of sparks) s.position.y = -10
+  arcade.reset()
+  fx.reset()
+  bubble.visible = false
   follow(1)
 }
 function follow(dt) {
@@ -100,7 +104,12 @@ function refresh() {
   nav = route(truck.getPosition(), job, supplies, service)
   if (!nav.item) service = null
   updateHud(gauge, job, truck, nav, score, service)
-  drawMap(truck, traffic, supplies, nav, job.goal)
+  drawMap(truck, traffic, supplies, nav, job.goal, arcade)
+  ui('score').textContent = score + ' pts · ' + arcade.coins + ' coins'
+  ui('effects').textContent = ['boost', 'shield', 'magnet']
+    .filter((k) => truck[k])
+    .map((k) => k + ' ' + Math.ceil(truck[k]) + 's')
+    .join(' · ')
   const alert = ui('heat')
   alert.textContent = pursuit.label || (truck.offroad ? 'Off road · Slow terrain' : '')
   alert.className = pursuit.level ? (pursuit.lost ? 'evading' : 'wanted') : ''
@@ -151,8 +160,9 @@ function update(dt) {
     refresh()
     return
   }
+  arcade.update(dt, truck, burst)
   supplies.update(dt, truck, (p, text, points) => {
-    burst(p, text, points)
+    burst(p, text, points, points ? 0xff9842 : text.startsWith('Repair') ? 0x49ff94 : 0x34cbff)
     if (
       nav.item?.group.position === p ||
       (service === 'repair' && truck.health === 100) ||
@@ -164,18 +174,22 @@ function update(dt) {
   const event = job.update(dt, truck)
   if (event) {
     if (event.smash) burst(target.position, event.message)
-    else notice(event.message)
+    else {
+      notice(event.message)
+      if (event.reward)
+        for (const color of [0xffba24, 0x83ffdc, 0xfc6376]) fx.emit(truck.getPosition(), color)
+    }
     score += event.reward || 0
     traffic.populate(Math.min(38, 21 + Math.floor(job.completed / 2) * 3), truck.getPosition())
     hudTimer = 0
   }
   noticeTime -= dt
   if (noticeTime <= 0) ui('toast').textContent = ''
-  for (const s of sparks) {
-    if (s.position.y < 0) continue
-    s.userData.v.y -= 58 * dt
-    s.position.addScaledVector(s.userData.v, dt)
-  }
+  fx.update(dt, truck)
+  bubble.visible = truck.shield > 0
+  bubble.position.copy(truck.group.position)
+  bubble.position.y = 3
+  bubble.rotation.y += dt
   pointer.position.y = 15 + Math.sin(elapsed * 3) * 2
   follow(dt)
   hudTimer -= dt
@@ -227,6 +241,26 @@ for (const id of ['repair', 'charge'])
     hudTimer = 0
   }
 let audio, volume
+traffic.onHorn = (c) => {
+  if (c.mood === 2) notice('Move it!')
+  const pos = c.group.position.clone()
+  fx.emit(pos, c.mood === 2 ? 0xff4433 : 0xffbc43, c.mood === 2 ? 12 : 5)
+  if (!audio || ui('sound').checked || document.hidden) return
+  for (const delay of c.mood === 2 ? [0, 0.25] : [0]) {
+    const t = audio.currentTime + delay
+    for (const freq of [330, 415]) {
+      const horn = audio.createOscillator(),
+        gain = audio.createGain()
+      horn.frequency.value = freq
+      horn.type = 'triangle'
+      gain.gain.setValueAtTime(0.043, t)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.23)
+      horn.connect(gain).connect(audio.destination)
+      horn.start(t)
+      horn.stop(t + 0.25)
+    }
+  }
+}
 function siren(on) {
   if (!audio) return
   volume.gain.setTargetAtTime(

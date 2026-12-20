@@ -482,3 +482,19 @@ body {
     max-height: 16vh;
   }
 }
+#effects {
+  grid-column: span 2;
+  color: #85e6ff;
+  font-size: 12px;
+  text-transform: uppercase;
+  max-width: 145px;
+}
+#effects:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  #effects {
+    max-width: 95px;
+    font-size: 10px;
+  }
+}
