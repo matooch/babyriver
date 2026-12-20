@@ -320,3 +320,76 @@ test('boost and shield work, expire, and leave the base vehicle stats intact', (
   t.handleCollision(1)
   assert.ok(t.health < 100)
 })
+
+test('held coins raise top speed, stack with turbo and clear on impact', () => {
+  const t = truck(),
+    a = new Arcade(new Group())
+  Object.assign(t, {
+    carBuild: true,
+    body: new Group(),
+    cabin: new Group(),
+    wheels: { rl: new Group(), rr: new Group() },
+    onDamage: () => a.spill(t),
+  })
+  t.setInput({ forward: true })
+  function drive() {
+    for (let i = 0; i < 60; i++) {
+      t.group.position.set(250, 0, 500)
+      t.update(0.1, a.speedBonus)
+    }
+    return t.velocity
+  }
+  a.coins = 5
+  assert.equal(drive(), 1.1)
+  a.coins = 25
+  assert.equal(drive(), 1.4)
+  t.boost = 7
+  assert.ok(Math.abs(drive() - 2.24) < 1e-6)
+  t.shield = 1
+  t.handleCollision(0.6)
+  assert.equal(a.coins, 25)
+  drive()
+  t.handleCollision(0.6, true)
+  assert.equal(a.coins, 0)
+  assert.equal(a.drops.filter((d) => d.mesh.visible).length, 20)
+  assert.equal(drive(), 1)
+})
+
+test('scattered coins have a grace period, give no duplicate rewards and expire', () => {
+  const t = truck(),
+    a = new Arcade(new Group())
+  let score = 0
+  const collect = (_, text, value) => (score += value)
+  t.powerLevel = 50
+  const coins = a.items.filter((item) => item.type === 'coin')
+  for (const coin of coins.slice(0, 10)) {
+    t.group.position.copy(coin.origin)
+    a.update(0.05, t, collect)
+  }
+  a.items = [] // Keep the magnet away from unrelated road pickups.
+  t.group.position.copy(sites[9].p)
+  t.shield = 1
+  assert.equal(a.spill(t), 0)
+  t.shield = 0
+  t.magnet = 5
+  assert.equal(a.spill(t), 10)
+  assert.equal(a.spill(t), 0)
+  for (let i = 0; i < 12; i++) a.update(0.05, t, collect)
+  assert.equal(a.coins, 0)
+  assert.ok(a.drops.some((d) => distance(d.mesh.position, t.group.position) > 9 && d.mesh.visible))
+  for (let i = 0; i < 10; i++) a.update(0.05, t, collect)
+  assert.equal(a.coins, 10)
+  assert.equal(score, 50)
+  assert.equal(t.powerLevel, 65)
+  a.spill(t)
+  t.magnet = 0
+  t.group.position.copy(sites[0].p)
+  for (let i = 0; i < 125; i++) a.update(0.05, t, collect)
+  assert.ok(a.drops.every((d) => !d.mesh.visible))
+  a.coins = 1
+  a.spill(t)
+  a.reset()
+  assert.ok(a.drops.every((d) => !d.mesh.visible))
+  assert.equal(a.speedBonus, 0)
+  assert.equal(a.collected, 0)
+})

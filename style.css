@@ -54,6 +54,7 @@ body {
 #introPanel.hidden {
   opacity: 0;
   z-index: -10;
+  visibility: hidden;
 }
 #introPanel img {
   width: 80%;
@@ -288,8 +289,45 @@ body {
   object-fit: contain;
 }
 #introPanel h2 {
-  letter-spacing: 0.28em;
-  font-size: 18px;
+  letter-spacing: 0.22em;
+  font-size: 15px;
+}
+.game-options {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 510px);
+}
+.center .game-options .btn {
+  width: 100%;
+  height: auto;
+  padding: 14px 34px 14px 18px;
+  position: relative;
+  align-items: flex-start;
+  text-align: left;
+  text-decoration: none;
+  font: 700 20px/1.2 Jost, system-ui, sans-serif;
+}
+.game-options .btn::after {
+  content: '▶';
+  position: absolute;
+  right: 15px;
+  font-size: 15px;
+}
+.game-options span {
+  color: white;
+  font-size: 14px;
+  font-weight: 400;
+}
+.game-options .btn:is(:hover, :focus-visible) {
+  background: #472e20;
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+#introPanel summary {
+  cursor: pointer;
+}
+#introPanel details p {
+  margin: 10px auto 0;
 }
 #introPanel p {
   font-size: clamp(14px, 2vh, 18px);

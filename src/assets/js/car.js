@@ -193,13 +193,13 @@ export class Car {
   }
 
   // Update car physics and movement
-  update(deltaTime) {
+  update(deltaTime, speedBonus = 0) {
     const dt = Math.min(deltaTime, 0.1)
     if (!this.carBuild || !this.body || !this.cabin || !this.wheels) return
     this.cooldown = Math.max(0, (this.cooldown || 0) - dt)
     this.canMove = !this.cooldown
     for (const key of ['boost', 'shield', 'magnet']) this[key] = Math.max(0, this[key] - dt)
-    const cap = this.params.maxSpeed * (this.boost ? 1.6 : 1)
+    const cap = this.params.maxSpeed * (1 + speedBonus / 100) * (this.boost ? 1.6 : 1)
     if (this.velocity > cap) this.velocity = Math.max(cap, this.velocity - dt * 1.8)
     // Handle acceleration
     if (this.input.forward && this.powerLevel > 0 && this.canMove) {

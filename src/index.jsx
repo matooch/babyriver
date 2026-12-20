@@ -64,14 +64,16 @@ function burst(p, text, points = 0, color = 0xffad43) {
   fx.emit(p, color, text ? 26 : 10)
 }
 truck.onShield = () => burst(truck.getPosition(), 'Shield absorbed hit', 0, 0x52dfff)
+let lostCoins = 0
 truck.onDamage = (damage) => {
+  lostCoins += arcade.spill(truck)
   if (damage) burst(truck.getPosition(), 'Hull −' + damage)
 }
 function reset() {
   truck.resetVehicle()
   truck.group.position.copy(sites[9].p)
   release()
-  score = elapsed = hudTimer = noticeTime = 0
+  lostCoins = score = elapsed = hudTimer = noticeTime = 0
   service = null
   job.reset()
   pursuit.reset()
@@ -98,7 +100,10 @@ function follow(dt) {
   light.position.set(p.x + 200, 100, p.z + 200)
   light.target.position.copy(p)
   camera.position.lerp(offset, 1 - Math.exp(-11 * dt))
-  camera.lookAt(p.addScaledVector(forward, 17))
+  // Shorten the look-ahead as the camera rises so the truck stays in frame.
+  const overhead = T.MathUtils.smoothstep(camera.position.y, 42, 67)
+  const lookAhead = T.MathUtils.lerp(38, 17, overhead)
+  camera.lookAt(p.addScaledVector(forward, lookAhead))
 }
 function refresh() {
   nav = route(truck.getPosition(), job, supplies, service)
@@ -106,10 +111,11 @@ function refresh() {
   updateHud(gauge, job, truck, nav, score, service)
   drawMap(truck, traffic, supplies, nav, job.goal, arcade)
   ui('score').textContent = score + ' pts · ' + arcade.coins + ' coins'
-  ui('effects').textContent = ['boost', 'shield', 'magnet']
+  const effects = ['boost', 'shield', 'magnet']
     .filter((k) => truck[k])
     .map((k) => k + ' ' + Math.ceil(truck[k]) + 's')
-    .join(' · ')
+  if (arcade.speedBonus) effects.unshift('Speed +' + arcade.speedBonus + '%')
+  ui('effects').textContent = effects.join(' · ')
   const alert = ui('heat')
   alert.textContent = pursuit.label || (truck.offroad ? 'Off road · Slow terrain' : '')
   alert.className = pursuit.level ? (pursuit.lost ? 'evading' : 'wanted') : ''
@@ -133,10 +139,11 @@ function refresh() {
 }
 function update(dt) {
   elapsed += dt
-  truck.update(dt)
+  truck.update(dt, arcade.speedBonus)
   truck.powerLevel = Math.max(0, truck.powerLevel - Math.abs(truck.velocity) * dt * 1.65)
   if (truck.offroad && Math.abs(truck.velocity) > 0.01 && topple(truck.group.position)) {
     truck.velocity *= 0.76
+    lostCoins += arcade.spill(truck)
     burst(truck.group.position, 'Tree down')
     pursuit.report(truck.group.position, 'tree')
   }
@@ -182,6 +189,10 @@ function update(dt) {
     score += event.reward || 0
     traffic.populate(Math.min(38, 21 + Math.floor(job.completed / 2) * 3), truck.getPosition())
     hudTimer = 0
+  }
+  if (lostCoins) {
+    notice('Dropped ' + lostCoins + (lostCoins === 1 ? ' coin' : ' coins') + ' · Grab them back!')
+    lostCoins = hudTimer = 0
   }
   noticeTime -= dt
   if (noticeTime <= 0) ui('toast').textContent = ''

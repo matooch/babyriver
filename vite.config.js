@@ -11,6 +11,7 @@ export default defineConfig({
 
   // Optional: keep output where Vite expects it
   build: {
+    rollupOptions: { input: ['index.html', 'original.html'] },
     outDir: 'dist',
     assetsDir: 'assets',      // optional – you can leave this as default
   },

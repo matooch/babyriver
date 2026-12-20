@@ -102,12 +102,12 @@ export async function LoadCity(scene) {
       matrix: batch.matrices[index],
     }
   }
-  const asphalt = 0x465161,
-    cream = 0xffedcc
-  add(0x429aaa, 450, -4, 450, 2500, 2, 2500)
-  for (const x of [165, 755]) add(0x98b482, x, -2, 450, 500, 3, 1060)
+  const asphalt = colors.Orange
+  const concrete = colors.Grey
+  add(0x829494, 450, -4, 450, 2500, 2, 2500)
+  for (const x of [165, 755]) add(colors['Grey 2'], x, -2, 450, 500, 3, 1060)
   for (let i = 0; i < 130; i++)
-    add(0x85d5cc, 425 + ((i * 37) % 70), -2.95, ((i * 83) % 1100) - 100, 1, 0.1, 3 + (i % 11))
+    add(concrete, 425 + ((i * 37) % 70), -2.95, ((i * 83) % 1100) - 100, 1, 0.1, 3 + (i % 11))
   // Continuous strips share vertices along each edge. Clip paint where
   // another street joins, including the inside of shallow forks.
   const surfaces = new Map()
@@ -155,9 +155,9 @@ export async function LoadCity(scene) {
       const angle = Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z)
       const edge = (sign, offset) => [sign * (a.width + offset), sign * (b.width + offset)]
       strip(asphalt, a, b, edge(-1, 0), edge(1, 0), 0)
-      strip(0xcbbca3, a, b, edge(-1, 2), edge(1, 2), -0.09)
+      strip(concrete, a, b, edge(-1, 2), edge(1, 2), -0.09)
       if (a.junction || b.junction) continue
-      if (i % 4 < 2) strip(cream, a, b, [-0.26, -0.26], [0.26, 0.26], 0.055)
+      if (i % 4 < 2) strip(concrete, a, b, [-0.26, -0.26], [0.26, 0.26], 0.055)
       for (const sign of [-1, 1]) {
         const side = (w - 1.6) * sign
         const sx = x + Math.cos(angle) * side,
@@ -167,19 +167,18 @@ export async function LoadCity(scene) {
             r !== road && r.points.some((q) => (q.x - sx) ** 2 + (q.z - sz) ** 2 < (r.width + 1) ** 2)
         )
         if (!cross || i < 7 || i > points.length - 7)
-          strip(cream, a, b, edge(sign, -1.6 - 0.19 * sign), edge(sign, -1.6 + 0.19 * sign), 0.055)
+          strip(concrete, a, b, edge(sign, -1.6 - 0.19 * sign), edge(sign, -1.6 + 0.19 * sign), 0.055)
         if (x > 396 && x < 525) {
-          add(0xf99751, sx, 2, sz, 1, 0.9, 4.3, angle)
-          if (i % 3 === 0) add(cream, sx, 1, sz, 1, 2, 1, angle)
-          const accent = z < 200 ? 0xe96843 : z < 450 ? 0x25929d : 0xf8ae3f
+          add(colors.Orange, sx, 2, sz, 1, 0.9, 4.3, angle)
+          if (i % 3 === 0) add(concrete, sx, 1, sz, 1, 2, 1, angle)
           if (Math.abs(x - 418) < 2 || Math.abs(x - 502) < 2) {
-            add(accent, sx, 10, sz, 2, 22, 2, angle)
-            add(cream, sx, 21, sz, 2.1, 1, 2.1, angle)
+            add(colors.Orange, sx, 10, sz, 2, 22, 2, angle)
+            add(concrete, sx, 21, sz, 2.1, 1, 2.1, angle)
           }
           if (x > 418 && x < 502 && i % 2 === 0) {
             const h = 5 + 14 * ((x - 460) / 42) ** 2
-            add(accent, sx, h / 2, sz, 0.55, h, 0.55, angle)
-            add(accent, sx, h, sz, 0.85, 0.85, 8.2, angle)
+            add(colors.Orange, sx, h / 2, sz, 0.55, h, 0.55, angle)
+            add(colors.Orange, sx, h, sz, 0.85, 0.85, 8.2, angle)
           }
         }
       }
@@ -214,7 +213,7 @@ export async function LoadCity(scene) {
         lots[type].push(
           new THREE.Matrix4().makeScale(7, x > 500 ? 10 + random() * 9 : 8, 7).setPosition(x, 0, z)
         )
-        add(0xdec8a8, x, -0.45, z, 55, 0.8, 55)
+        add(concrete, x, -0.45, z, 55, 0.8, 55)
       } else {
         for (let i = 0; i < 6; i++) {
           const tx = x + random() * 50 - 25,

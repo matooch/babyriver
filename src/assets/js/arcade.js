@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { roads, distance } from './roads.js'
+import { terrain } from './terrain.js'
 import { box, ring } from './pickup.js'
 
 const colors = { coin: 0xffc626, boost: 0xff673a, shield: 0x41ecff, magnet: 0xdc6bff }
@@ -52,17 +53,82 @@ export class Arcade {
         this.items.push({ group: g, icon: token, type: 'coin', origin: g.position.clone() })
       }
     }
+    // Reuse the road coin geometry and materials for the temporary pickups.
+    const token = this.items.find((item) => item.type === 'coin').icon
+    this.drops = Array.from({ length: 20 }, () => {
+      const mesh = token.clone()
+      scene.add(mesh)
+      return { mesh, velocity: new T.Vector3() }
+    })
     this.reset()
+  }
+  get speedBonus() {
+    return Math.min(this.coins, 20) * 2
   }
   reset() {
     this.coins = 0
+    this.collected = 0
+    this.cursor = 0
+    for (const drop of this.drops) drop.mesh.visible = false
     for (const item of this.items) {
       item.time = 0
       item.group.visible = true
       if (item.origin) item.group.position.copy(item.origin)
     }
   }
+  spill(truck) {
+    if (truck.shield || !this.coins) return 0
+    const lost = this.coins
+    this.coins = 0
+    const count = Math.min(lost, this.drops.length)
+    for (let i = 0; i < count; i++) {
+      const drop = this.drops[this.cursor++ % this.drops.length]
+      const angle = truck.getRotation() + (2 * Math.PI * i) / count
+      const speed = 26 + (i % 3) * 7
+      drop.velocity.set(-Math.sin(angle) * speed, 18 + (i % 2) * 5, -Math.cos(angle) * speed)
+      drop.mesh.position.copy(truck.group.position)
+      drop.mesh.position.y = 4
+      drop.mesh.visible = true
+      drop.age = 0
+    }
+    return lost
+  }
+  updateDrops(dt, truck, collect) {
+    const p = truck.group.position
+    for (const drop of this.drops) {
+      const { mesh, velocity } = drop
+      if (!mesh.visible) continue
+      drop.age += dt
+      if (drop.age >= 6) {
+        mesh.visible = false
+        continue
+      }
+      mesh.rotation.y += dt * 6
+      const q = mesh.position
+      velocity.y -= dt * 55
+      q.addScaledVector(velocity, dt)
+      const ground = terrain(q)
+      if (ground === 'building' || ground === 'water') {
+        q.addScaledVector(velocity, -dt)
+        velocity.x *= -1
+        velocity.z *= -1
+      }
+      velocity.x *= Math.exp(-1.6 * dt)
+      velocity.z *= Math.exp(-1.6 * dt)
+      if (q.y < 3) {
+        q.y = 3
+        velocity.y *= -0.45
+      }
+      if (drop.age < 0.7) continue
+      if (truck.magnet && distance(q, p) < 62) q.lerp(p, Math.min(1, dt * 9))
+      if (distance(q, p) > 9) continue
+      mesh.visible = false
+      this.coins++
+      collect(q, '', 0, colors.coin)
+    }
+  }
   update(dt, truck, collect) {
+    this.updateDrops(dt, truck, collect)
     const p = truck.group.position
     for (const item of this.items) {
       const { group, type, icon } = item
@@ -87,7 +153,8 @@ export class Arcade {
       let message = ''
       if (coin) {
         this.coins++
-        if (this.coins % 10 === 0) {
+        this.collected++
+        if (this.collected % 10 === 0) {
           truck.setPowerLevel(15)
           message = '10 coins · Battery +15%'
         }

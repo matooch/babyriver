@@ -29,12 +29,24 @@
 <body>
     <div class="overlay" id="introPanel">
         <div class="center">
-            <img src="assets/images/TitleText.png" >
-            <h2>RIVER SHIFT</h2>
-            <p>Follow the gold trail across three bridges. Deliver cargo, scan junctions and smash striped crates for salvage. Grab orange boosts, blue shields and purple magnets. Every 10 coins recharge your battery.</p>
-            <p>Cut across grass to lose patrols. Crashes and fallen trees draw police attention. Stay out of sight for six seconds to escape. Tap either meter for repairs or power.</p>
-            <label><input id="sound" type="checkbox"> Mute sirens and horns</label>
-            <button id="start-game" class="btn">Start shift</button>
+            <img src="assets/images/TitleText.png" alt="Grid Runner">
+            <h2>CHOOSE YOUR GAME</h2>
+            <div class="game-options">
+                <button id="start-game" class="btn">
+                    Play River Shift
+                    <span>Cross three bridges, collect power-ups and outrun patrols.</span>
+                </button>
+                <a class="btn" href="./original.html">
+                    Play Grid Runner Original
+                    <span>Deliver packages on the city grid before your battery runs out.</span>
+                </a>
+            </div>
+            <label><input id="sound" type="checkbox"> Mute River Shift sirens and horns</label>
+            <details>
+                <summary>River Shift tips</summary>
+                <p>Follow the gold trail to deliver cargo and scan junctions. Smash striped crates for salvage. Grab orange boosts, blue shields and purple magnets. Each coin adds 2% top speed, up to 40%. Every 10 new coins recharge your battery. A shield protects your coins in a crash. Otherwise, you have six seconds to grab up to 20 back.</p>
+                <p>Cut across grass to lose patrols. Crashes and fallen trees draw police attention. Stay out of sight for six seconds to escape. Tap either meter for repairs or power.</p>
+            </details>
         </div>
     </div>
     <div id="canvasView">
@@ -62,6 +74,7 @@
             <h2 id="finalScore">Final Score: </h2>
             <h3 id="endGameCause">You ran out of battery</h3>
             <button class="btn restartButton">Play Again</button>
+            <a href="./" style="color: inherit">Title screen</a>
         </div>
     </div>
     <div id="control" class="controls">
